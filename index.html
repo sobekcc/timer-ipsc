@@ -74,6 +74,7 @@ nav button.on{color:#fff;border-bottom-color:var(--acc)}
   <button data-act="nav" data-v="shooters">Tiradores</button>
   <button data-act="nav" data-v="results">Resultados</button>
   <button data-act="nav" data-v="history">Historial</button>
+  <button data-act="nav" data-v="help">Ayuda</button>
 </nav>
 
 <style>
@@ -343,7 +344,7 @@ function render(){
  const ms=sortedMatches();
  $('#hdrMatch').innerHTML=ms.length?opts(ms.map(m=>[m.id,m.name+' · '+fmtD(m.date)]),S.matchId):'<option>Sin matches</option>';
  if(!ready){$('#view').innerHTML='<p class="muted">Cargando datos…</p>';return}
- ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory})[S.view]();
+ ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory,help:vHelp})[S.view]();
 }
 
 /* ---------- vista: matches ---------- */
@@ -615,6 +616,20 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
+const APP_VER='v20';
+function vHelp(){
+ $('#view').innerHTML=`<h2>Ayuda</h2>
+ <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
+  <p class="muted">Manual completo con capturas: instalación (Android / iPhone), conectar el timer, cargar tiradores, dibujar el plano, puntuar, resultados e historial.</p>
+  <a class="pri" href="instructivo.pdf" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:999px;text-decoration:none">Abrir instructivo (PDF)</a></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">🔄 Actualizar app</h3>
+  <p class="muted">Versión instalada: <b>${APP_VER}</b>. Si ves algo viejo o faltan funciones nuevas, tocá actualizar (necesita internet un momento). Se vuelve a abrir con la última versión.</p>
+  <button class="pri" data-act="updateApp">Buscar actualización</button></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">¿Cómo se puntúa?</h3>${scoreHelp()}</div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Conectar el timer</h3>
+  <p class="muted">Android: Chrome, Bluetooth y Ubicación activados. iPhone: navegador <b>Bluefy</b>. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Si se corta, la app se reconecta sola; el timer no reenvía pasadas viejas (usá <b>Tiempo manual</b> si hace falta). Un timer conecta a un solo equipo a la vez.</p></div>
+ <p class="muted" style="margin-top:12px">Novedades en Instagram: <a href="https://instagram.com/tirodeportivoflor" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">@tirodeportivoflor</a> · Tiro Federal de Campana</p>`;
+}
 
 /* ---------- Bluetooth Special Pie ---------- */
 const BT={dev:null,buf:[],manual:false,retry:null};let dbg=[];let wake=null;
@@ -682,6 +697,7 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 /* ---------- acciones ---------- */
 const ACT={
  nav:b=>{S.view=b.dataset.v;render();scrollTo(0,0)},
+ updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
  catHelp:()=>{const d=$('#catDlg');$('#chMatch').value=M()?.date||today();$('#chDob').value='';$('#chUse').disabled=true;$('#chOut').textContent='Completá los datos y te sugiero la categoría.';let sug=null;
   const recalc=()=>{const dob=$('#chDob').value;if(!dob){sug=null;$('#chUse').disabled=true;$('#chOut').textContent='Completá la fecha de nacimiento.';return}
    sug=suggestCat($('#chSex').value,dob,$('#chMatch').value||today());
