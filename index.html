@@ -131,6 +131,10 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 #catDlg label{display:block}#catDlg select,#catDlg input{width:100%}
 .scbody.off{opacity:.4;pointer-events:none;filter:grayscale(.4)}
 .notime{color:var(--acc);font-weight:700;margin:6px 0 10px;display:flex;gap:6px;align-items:center}
+.scorehelp{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.scorehelp .shcol{min-width:120px}
+.scorehelp table{width:100%}.scorehelp td{vertical-align:middle}
+.scorehelp svg.ic{width:34px;height:34px;vertical-align:middle;margin-right:6px}
 #dlg p{margin:0 0 16px;font-size:17px}
 .geo{font-size:14px}
 .geo a{color:var(--acc2);font-weight:600}
@@ -216,12 +220,23 @@ const T={
  barrel:{n:'Barril',k:'',p:''}
 };
 const GROUPS=[['Papel',['paper','mini','ns']],['Metales',['popper','minipop','plate','rplate','swinger','steel']],['Escenario',['wall','hc','fault','start','barrel']]];
-const PAPER='<path d="M-.3-.5h.6l.15.2v.6l-.15.2h-.6l-.15-.2v-.6z" fill="#c9a46a" stroke="#5e4729" stroke-width=".035"/><rect x="-.13" y="-.27" width=".26" height=".5" fill="none" stroke="#5e4729" stroke-width=".022"/>';
+// Blanco de papel IPSC (silueta real con cabeza y zonas A/C/D)
+const PAPER='<g stroke="#5e4729" stroke-width=".026" stroke-linejoin="round">'
++'<rect x="-.13" y="-.52" width=".26" height=".24" rx=".05" fill="#c9a46a"/>'
++'<rect x="-.055" y="-.46" width=".11" height=".12" rx=".025" fill="#a9803f"/>'
++'<path d="M-.3-.22 L-.22-.34 H.22 L.3-.22 V.4 Q.3.48 .22.48 H-.22 Q-.3.48 -.3.4 Z" fill="#c9a46a"/>'
++'<path d="M-.205-.185 L-.15-.275 H.15 L.205-.185 V.33 Q.205.385 .15.385 H-.15 Q-.205.385 -.205.33 Z" fill="#bd9358"/>'
++'<rect x="-.105" y="-.12" width=".21" height=".42" rx=".03" fill="#a9803f"/>'
++'</g>';
 const POP='<path d="M-.2.5h.4v-.06h-.06l-.07-.52a.2.2 0 1 0-.14 0l-.07.52h-.06z" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>';
 const ICON={
  paper:()=>PAPER,
  mini:()=>'<g transform="scale(.62)">'+PAPER+'</g>',
- ns:()=>'<path d="M-.3-.5h.6l.15.2v.6l-.15.2h-.6l-.15-.2v-.6z" fill="#fff" stroke="#222" stroke-width=".035"/><path d="M-.25-.3l.5.6M.25-.3l-.5.6" stroke="#c62828" stroke-width=".07"/>',
+ ns:()=>'<g stroke="#c62828" stroke-width=".03" stroke-linejoin="round">'
++'<rect x="-.13" y="-.52" width=".26" height=".24" rx=".05" fill="#fff"/>'
++'<path d="M-.3-.22 L-.22-.34 H.22 L.3-.22 V.4 Q.3.48 .22.48 H-.22 Q-.3.48 -.3.4 Z" fill="#fff"/>'
++'</g>'
++'<path d="M-.2-.26 L.2.42 M.2-.26 L-.2.42" stroke="#c62828" stroke-width=".06"/>',
  popper:()=>POP,
  minipop:()=>'<g transform="scale(.62) translate(0 .3)">'+POP+'</g>',
  plate:()=>'<path d="M0 .2v.3" stroke="#46515a" stroke-width=".06"/><circle r=".27" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>',
@@ -413,6 +428,33 @@ function bindMap(){
 }
 function redrawMap(){const st=ST(),svg=$('#map');if(svg&&st)svg.innerHTML=drawInner(st,{sel:S.sel})}
 
+/* ---------- ayuda gráfica de puntuación ---------- */
+function scoreHelp(){
+ const diag=`<svg viewBox="-.42 -.64 .84 1.24" style="width:118px;height:auto;flex:none">${PAPER}`
+ +`<g font-family="Barlow Condensed,sans-serif" font-weight="800" text-anchor="middle">`
+ +`<text x="0" y=".12" font-size=".17" fill="#fff">A</text>`
+ +`<text x="-.155" y=".05" font-size=".12" fill="#3c2e18">C</text>`
+ +`<text x="-.258" y=".33" font-size=".12" fill="#3c2e18">D</text>`
+ +`</g></svg>`;
+ const ic=t=>`<svg class="ic" viewBox="-.6 -.6 1.2 1.2">${ICON[t]({})}</svg>`;
+ return `<details class="card" style="margin-top:12px"><summary>¿Cómo se puntúa? (Alfa, Charly, Delta…)</summary>
+ <div class="scorehelp">
+  <div class="shcol" style="text-align:center">${diag}<div class="muted" style="margin-top:4px">Blanco de papel IPSC<br>(A = centro)</div></div>
+  <div class="shcol" style="flex:1">
+   <table class="stack"><tbody>
+    <tr><td><b>Alfa (A)</b> · centro</td><td class="n"><b>5</b> pts · Major y Minor</td></tr>
+    <tr><td><b>Charly (C)</b> · zona del medio</td><td class="n"><b>4</b> Major · <b>3</b> Minor</td></tr>
+    <tr><td><b>Delta (D)</b> · zona de afuera</td><td class="n"><b>2</b> Major · <b>1</b> Minor</td></tr>
+    <tr><td><b>Mike (M) / Miss</b> · errado o impacto que falta</td><td class="n"><b>−10</b></td></tr>
+    <tr><td>${ic('ns')}<b>No-shoot</b> · no hay que dispararle</td><td class="n"><b>−10</b> c/u</td></tr>
+    <tr><td>${ic('popper')}<b>Metal</b> · popper/plato/placa</td><td class="n"><b>5</b> si cae · parado/errado = Miss</td></tr>
+    <tr><td><b>Procedural (PE)</b></td><td class="n"><b>−10</b> c/u</td></tr>
+   </tbody></table>
+   <p class="muted">Hit factor = puntos ÷ tiempo. Cada papel pide 2 impactos; los que no marcás cuentan como Miss. Los puntos de la stage salen de comparar tu hit factor con el mejor.</p>
+  </div>
+ </div></details>`;
+}
+
 /* ---------- vista: tirar ---------- */
 function vShoot(){
  const m=M();
@@ -436,7 +478,8 @@ function vShoot(){
  <div><div class="card" id="scp"></div>
   <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="3" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
   <button class="pri" data-act="saveRun" style="width:100%;margin-top:12px">Guardar pasada</button>
-  <p class="muted">Se guarda con fecha, hora y ubicación GPS.</p></div></div></div>`;
+  <p class="muted">Se guarda con fecha, hora y ubicación GPS.</p></div>
+  ${scoreHelp()}</div></div>`;
  vTimer();vScore();
  $('#smap')?.addEventListener('click',e=>{const g=e.target.closest('[data-eid]');const r=g&&document.getElementById('row-'+g.dataset.eid);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),900)}});
 }
