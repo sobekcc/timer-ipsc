@@ -172,6 +172,12 @@ const fmtDT=iso=>{try{return new Date(iso).toLocaleString('es-AR',{dateStyle:'sh
 const f2=n=>(+n||0).toFixed(2);
 const DIVS=['Open','Standard','Classic','Production','Production Optics','Revolver','Optics'];
 const MINOR_ONLY=new Set(['Production','Production Optics','Optics']);
+// Condición de inicio (terminología de Cooper; el reglamento IPSC las define como ready conditions, sección 8.1)
+const CONDS={
+ '1':'Recámara cargada, martillo montado y seguro puesto ("montada y segura" / cocked & locked). Ready condition de acción simple (8.1.2.1). Típica en Open, Standard y Classic.',
+ '2':'Recámara cargada, martillo abajo o descargado (decocked). Ready condition de acción doble (8.1.2.2). Para arrancar en doble acción (ej. Production).',
+ '3':'Recámara vacía, corredera adelante, martillo abajo y cargador puesto (8.1.3). Arranque con recámara vacía.'
+};
 const CATS=[['Overall','General (Overall)'],['Lady','Lady (dama)'],['Grand Junior','Grand Junior (menor de 14)'],['Lady Grand Junior','Lady Grand Junior (dama menor de 14)'],['Super Junior','Super Junior (menor de 18)'],['Lady Super Junior','Lady Super Junior (dama menor de 18)'],['Junior','Junior (menor de 21)'],['Lady Junior','Lady Junior (dama menor de 21)'],['Senior','Senior (+50)'],['Lady Senior','Lady Senior (dama +50)'],['Super Senior','Super Senior (+60)'],['Grand Senior','Grand Senior (+70)']];
 const catOf=s=>s?.cat||'Overall';
 const catLbl=k=>CATS.find(c=>c[0]===k)?.[1]||k;
@@ -366,7 +372,9 @@ function vStage(){
  $('#view').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(st.name)}</h2>
  <div class="row"><label>Stage<select data-ch="pickStage">${opts(m.stages.map(s=>[s.id,s.name]),st.id)}</select></label>
  <label style="width:90px">Ancho m<input type="number" min="5" max="60" data-ch="stF" data-f="w" value="${st.w}"></label>
- <label style="width:90px">Largo m<input type="number" min="5" max="60" data-ch="stF" data-f="h" value="${st.h}"></label></div></div>
+ <label style="width:90px">Largo m<input type="number" min="5" max="60" data-ch="stF" data-f="h" value="${st.h}"></label>
+ <label style="width:160px">Condición de inicio<select data-ch="stCond"><option value="">Sin especificar</option>${['1','2','3'].map(c=>`<option value="${c}"${(st.cond||'')===c?' selected':''}>Condición ${c}</option>`).join('')}</select></label></div></div>
+ ${st.cond?`<p class="muted" style="margin:-2px 0 10px"><b>Condición ${st.cond} de inicio:</b> ${CONDS[st.cond]}</p>`:''}
  <div class="ed">
   <div class="pal">${GROUPS.map(([g,ts])=>`<h4>${g}</h4>${ts.map(t=>`<button class="sm" data-act="addEl" data-t="${t}">${iconSvg(t)}${T[t].n}</button>`).join('')}`).join('')}</div>
   <div>${drawStage(st,{sel:S.sel})}<p class="muted" id="stSum"></p></div>
@@ -423,7 +431,7 @@ function vShoot(){
    <button data-act="sim">Simular disparos</button><button class="ghost" data-act="resetStr">Nueva pasada</button></div>
   <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet, con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie de la lista. Después iniciá cada pasada con el botón del timer: los disparos aparecen solos acá. Mantené la pantalla encendida mientras practicás.</p>
   <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
-  ${st?`<h3>Plano</h3>${drawStage(st,{score:true,id:'smap'})}`:''}
+  ${st?`<h3>Plano${st.cond?` · Condición ${st.cond} de inicio`:''}</h3>${st.cond?`<p class="muted" style="margin:-4px 0 8px">${CONDS[st.cond]}</p>`:''}${drawStage(st,{score:true,id:'smap'})}`:''}
  </div>
  <div><div class="card" id="scp"></div>
   <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="3" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
@@ -654,6 +662,7 @@ const CH={
  pickStage:b=>{S.stageId=b.value;S.sel=null;sc={};render()},
  pickShooter:b=>{S.shooterId=b.value;vScore()},
  stF:b=>{const st=ST();st[b.dataset.f]=Math.max(5,Math.min(60,Math.round(+b.value)||16));saveMatch();render()},
+ stCond:b=>{const st=ST();st.cond=b.value;saveMatch();render()},
  elF:b=>{const e=ST().els.find(x=>x.id===S.sel),f=b.dataset.f;e[f]=f==='hits'||f==='r'?+b.value:f==='len'?Math.max(.3,+b.value||1):b.value;saveMatch();redrawMap();if(f!=='r')vProps();else $('#rotv').textContent=e.r+'°'},
  runObs:b=>{obsT=b.value},
  manT:b=>{manualT=b.value.trim();vTimer();vScore()},
