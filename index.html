@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timer IPSC</title>
+<meta name="claude:search" content="App de práctica de tiro IPSC que se conecta por Bluetooth a un shot timer Special Pie M1A2+. Permite dibujar stages con blancos de papel, no-shoots, metales, mamparas y tachas, cargar tiradores, puntuar cada pasada con factor de potencia y ver hit factor y resultados. Guarda historial con fecha, hora y ubicación GPS.">
+<meta name="theme-color" content="#1d2327">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121518);--ink:light-dark(#161a1d,#eef0f2);--mute:light-dark(#5b646c,#9ba4ac);--line:light-dark(#d9dee2,#2d353b);--panel:light-dark(#f3f4f5,#1b2125);--band:#1d2327;--acc:#e4572e;--acc2:light-dark(#b93b17,#ff8a63);--field:light-dark(#ebe4d4,#2a2925);--grid:light-dark(#d3c9b3,#3a3832);--ok:light-dark(#1f7a4a,#5fd39a);--bad:light-dark(#c62828,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:30px;margin-bottom:12px}h3{font-size:22px;margin:18px 0 8px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{background:none}
+button.sm{min-height:38px;padding:0 12px;font-size:15px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.muted{color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{font-size:34px;font-weight:800;margin-right:auto}
+header h1 span{color:var(--acc)}
+header select{background:#2a3238;border-color:#3b454c;color:#fff;max-width:260px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.dot{width:12px;height:12px;border-radius:50%;background:#7b858c}
+.dot.on{background:#3ddc84}.dot.wait{background:#ffb020}
+header button{background:#2a3238;border-color:#3b454c;color:#fff}
+header button.pri{background:var(--acc);border-color:var(--acc)}
+nav{display:flex;gap:4px;padding:0 12px;background:var(--band);overflow-x:auto}
+nav button{flex:none;background:none;border:0;border-radius:0;color:#c3cad0;border-bottom:4px solid transparent;font-family:"Barlow Condensed";font-size:20px;letter-spacing:.2px}
+nav button.on{color:#fff;border-bottom-color:var(--acc)}
+</style>
+<header>
+  <h1>Timer <span>IPSC</span></h1>
+  <select id="hdrMatch" aria-label="Match activo" data-ch="hdrMatch"></select>
+  <span class="pill"><span id="btDot" class="dot"></span><span id="btTxt">Timer desconectado</span></span>
+  <button id="btBtn" class="pri" data-act="btConnect">Conectar timer</button>
+</header>
+<nav id="nav">
+  <button data-act="nav" data-v="shoot">Tirar</button>
+  <button data-act="nav" data-v="stage">Stage</button>
+  <button data-act="nav" data-v="matches">Matches</button>
+  <button data-act="nav" data-v="shooters">Tiradores</button>
+  <button data-act="nav" data-v="results">Resultados</button>
+  <button data-act="nav" data-v="history">Historial</button>
+</nav>
+
+<style>
+main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;width:100%;min-height:56px}
+.item.on{border-color:var(--acc)}
+.item b{font-family:"Barlow Condensed";font-size:21px}
+.empty{padding:28px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mute)}
+</style>
+<main id="view"><p class="muted">Cargando…</p></main>
+
+<style>
+.ed{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.pal{display:grid;gap:6px;align-content:start}
+.pal h4{margin:8px 0 2px;font-size:13px;color:var(--mute)}
+.pal button{text-align:left;display:flex;gap:8px;align-items:center;font-weight:500}
+.pal svg{width:26px;height:26px;flex:none}
+@media(min-width:900px){.ed{grid-template-columns:200px minmax(0,1fr) 260px}}
+@media(max-width:899px){.pal{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pal h4{grid-column:1/-1}}
+.map{width:100%;height:auto;display:block;touch-action:none;border-radius:12px;user-select:none;-webkit-user-select:none}
+.map .gnd{fill:var(--field)}.map .gl{stroke:var(--grid);stroke-width:.02}.map .gl5{stroke:var(--grid);stroke-width:.05}
+.map .lbl{fill:var(--ink);font:700 .38px "Barlow Condensed",sans-serif;text-anchor:middle}
+.map .berm{fill:#8a6a43}.map .bermt{fill:#fff;font:700 .42px "Barlow Condensed";text-anchor:middle;letter-spacing:.05px}
+.map .sel{fill:none;stroke:var(--acc);stroke-width:.07;stroke-dasharray:.15 .1}
+.map .el{cursor:grab}
+.map .done{fill:var(--ok)}.map .todo{fill:var(--acc2)}
+</style>
+
+<style>
+.timer{background:var(--band);color:#fff;border-radius:16px;padding:18px 20px}
+.timer .big{font-size:clamp(64px,12vw,120px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.timer .sub{display:flex;flex-wrap:wrap;gap:18px;color:#c3cad0;font-size:16px}
+.timer .sub b{color:#fff;font-size:22px;font-family:"Barlow Condensed"}
+.shots{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.shots span{background:#2a3238;border-radius:8px;padding:4px 10px;font-variant-numeric:tabular-nums;font-size:15px}
+.shots span i{font-style:normal;color:#ff9d7f;margin-left:6px}
+.state{display:inline-block;padding:3px 10px;border-radius:99px;background:#2a3238;font-weight:600;font-size:14px}
+.state.run{background:var(--acc)}
+.srow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow.flash{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.srow .tg{font-family:"Barlow Condensed";font-size:24px;font-weight:700}
+.srow .tg small{display:block;font:500 12px Barlow;color:var(--mute)}
+.hits{display:flex;flex-wrap:wrap;gap:12px}
+.hit{display:flex;gap:3px}
+.hit button{min-width:46px;padding:0 6px}
+.hit button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hit button.on.m{background:var(--bad);border-color:var(--bad);color:#fff}
+.cnt{display:flex;align-items:center;gap:8px}.cnt b{min-width:28px;text-align:center;font-size:20px}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:12px 0}
+.tot div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.tot b{display:block;font-family:"Barlow Condensed";font-size:28px;font-variant-numeric:tabular-nums}
+.tot .hf b{color:var(--acc2)}
+</style>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
+#toast.on{opacity:1}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
+#dlg.on{display:grid}
+#dlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
+#dlg p{margin:0 0 16px;font-size:17px}
+.geo{font-size:14px}
+.geo a{color:var(--acc2);font-weight:600}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+pre{font-size:12px;background:var(--panel);padding:8px;border-radius:8px;max-height:180px;overflow:auto}
+</style>
+<div id="toast" role="status"></div>
+<div id="dlg"><div><p id="dlgMsg"></p><div class="row"><button class="pri" id="dlgOk">Sí, borrar</button><button id="dlgNo">Cancelar</button></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const fmtDT=iso=>{try{return new Date(iso).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}catch(e){return iso}};
+const f2=n=>(+n||0).toFixed(2);
+const DIVS=['Open','Standard','Production','Production Optics','Classic','Revolver','PCC'];
+
+/* ---------- elementos de stage ---------- */
+const T={
+ paper:{n:'Blanco de papel',k:'paper',p:'T',hits:2},
+ mini:{n:'Mini papel',k:'paper',p:'T',hits:2},
+ ns:{n:'No-shoot',k:'ns',p:'NS'},
+ popper:{n:'Popper',k:'steel',p:'S'},
+ minipop:{n:'Mini popper',k:'steel',p:'S'},
+ plate:{n:'Plato',k:'steel',p:'S'},
+ swinger:{n:'Metal colgante',k:'steel',p:'S'},
+ steel:{n:'Metal (otro)',k:'steel',p:'S'},
+ wall:{n:'Mampara / pared',k:'',p:'',len:2.4},
+ hc:{n:'Tacha / hard cover',k:'',p:'',len:1},
+ fault:{n:'Línea de falta',k:'',p:'',len:3},
+ start:{n:'Posición de inicio',k:'',p:''},
+ barrel:{n:'Barril',k:'',p:''}
+};
+const GROUPS=[['Papel',['paper','mini','ns']],['Metales',['popper','minipop','plate','swinger','steel']],['Escenario',['wall','hc','fault','start','barrel']]];
+const PAPER='<path d="M-.3-.5h.6l.15.2v.6l-.15.2h-.6l-.15-.2v-.6z" fill="#c9a46a" stroke="#5e4729" stroke-width=".035"/><rect x="-.13" y="-.27" width=".26" height=".5" fill="none" stroke="#5e4729" stroke-width=".022"/>';
+const POP='<path d="M-.2.5h.4v-.06h-.06l-.07-.52a.2.2 0 1 0-.14 0l-.07.52h-.06z" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>';
+const ICON={
+ paper:()=>PAPER,
+ mini:()=>'<g transform="scale(.62)">'+PAPER+'</g>',
+ ns:()=>'<path d="M-.3-.5h.6l.15.2v.6l-.15.2h-.6l-.15-.2v-.6z" fill="#fff" stroke="#222" stroke-width=".035"/><path d="M-.25-.3l.5.6M.25-.3l-.5.6" stroke="#c62828" stroke-width=".07"/>',
+ popper:()=>POP,
+ minipop:()=>'<g transform="scale(.62) translate(0 .3)">'+POP+'</g>',
+ plate:()=>'<path d="M0 .2v.3" stroke="#46515a" stroke-width=".06"/><circle r=".27" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>',
+ swinger:()=>'<path d="M-.42-.5h.84M-.38-.5v1M.38-.5v1M0-.5v.32" stroke="#46515a" stroke-width=".05" fill="none"/><circle cy=".1" r=".24" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>',
+ steel:()=>'<rect x="-.25" y="-.25" width=".5" height=".5" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>',
+ wall:e=>`<rect x="${-e.len/2}" y="-.08" width="${e.len}" height=".16" fill="#a07a4a" stroke="#5b4126" stroke-width=".03"/>`,
+ hc:e=>`<rect x="${-e.len/2}" y="-.18" width="${e.len}" height=".36" rx=".04" fill="#1e1e1e"/><path d="M${-e.len/2+.1} 0h${e.len-.2}" stroke="#555" stroke-width=".04" stroke-dasharray=".08 .08"/>`,
+ fault:e=>`<rect x="${-e.len/2}" y="-.05" width="${e.len}" height=".1" fill="#e0301e"/>`,
+ start:()=>'<rect x="-.5" y="-.5" width="1" height="1" fill="none" stroke="#e4572e" stroke-width=".06" stroke-dasharray=".14 .08"/><path d="M-.22-.2h.16v.4h-.16zM.06-.2h.16v.4h-.16z" fill="#e4572e"/>',
+ barrel:()=>'<circle r=".3" fill="#2f6fb0" stroke="#173a5e" stroke-width=".04"/><circle r=".18" fill="none" stroke="#173a5e" stroke-width=".03"/>'
+};
+const iconSvg=t=>`<svg viewBox="-.6 -.6 1.2 1.2" aria-hidden="true">${ICON[t]({len:1.1})}</svg>`;
+
+/* ---------- datos y almacenamiento ---------- */
+let D={shooters:[],matches:[],runs:[]};
+let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',hShooter:''};
+let live={shots:[],state:'idle',src:'timer'};
+let sc={};
+let manualT='';
+let ready=false;
+
+const Store={db:null,
+ key:c=>'timeripsc_'+c,
+ async init(){if(!window.claude?.use)return;try{const db=await Promise.race([window.claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))]);if(db)this.db=db}catch(e){}},
+ async load(c){if(this.db){const s=await this.db.collection(c).get();return s.docs.map(d=>JSON.parse(JSON.stringify(d.data())))}try{return JSON.parse(localStorage.getItem(this.key(c))||'[]')}catch(e){return[]}},
+ async put(c,o){try{if(this.db)await this.db.doc(c+'/'+o.id).set(JSON.parse(JSON.stringify(o)));else this.local(c)}catch(e){toast('No se pudo guardar')}},
+ async del(c,id){try{if(this.db)await this.db.doc(c+'/'+id).delete();else this.local(c)}catch(e){toast('No se pudo borrar')}},
+ local(c){try{localStorage.setItem(this.key(c),JSON.stringify(D[c]))}catch(e){toast('Sin espacio para guardar')}}
+};
+
+const M=()=>D.matches.find(m=>m.id===S.matchId);
+const ST=()=>M()?.stages.find(s=>s.id===S.stageId);
+const SH=id=>D.shooters.find(s=>s.id===id);
+const saveMatch=()=>{const m=M();if(m)Store.put('matches',m)};
+
+/* ---------- GPS ---------- */
+function getGeo(){return new Promise(res=>{if(!navigator.geolocation)return res(null);try{navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}catch(e){res(null)}})}
+const geoLink=g=>g?`<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener">${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}</a> <span class="muted">±${g.acc} m</span>`:'<span class="muted">sin GPS</span>';
+
+/* ---------- puntuación IPSC ---------- */
+function stageMax(st){let m=0;for(const e of st.els){const k=T[e.t].k;if(k==='paper')m+=5*(e.hits||2);else if(k==='steel')m+=5}return m}
+function minRounds(st){let m=0;for(const e of st.els){const k=T[e.t].k;if(k==='paper')m+=e.hits||2;else if(k==='steel')m+=1}return m}
+function calc(st,s,pf){
+ const maj=pf==='Major';let A=0,C=0,Dd=0,Ms=0,NS=0,SHt=0,SM=0;
+ for(const e of st.els){const k=T[e.t].k,v=s[e.id];
+  if(k==='paper'){const h=e.hits||2;for(let i=0;i<h;i++){const z=v?.[i];if(z==='A')A++;else if(z==='C')C++;else if(z==='D')Dd++;else Ms++}}
+  else if(k==='ns')NS+=v||0;
+  else if(k==='steel'){if(v===false)SM++;else SHt++}}
+ const PE=s._pe||0;
+ const raw=A*5+C*(maj?4:3)+Dd*(maj?2:1)+SHt*5-10*(Ms+SM+NS+PE);
+ return{A,C,D:Dd,M:Ms+SM,NS,PE,SH:SHt,raw,pts:Math.max(0,raw)};
+}
+const curTime=()=>{const m=parseFloat(String(manualT).replace(',','.'));if(m>0)return m;const l=live.shots.at(-1);return l?l/1000:0};
+
+/* ---------- UI helpers ---------- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function ask(msg){return new Promise(r=>{$('#dlgMsg').textContent=msg;$('#dlg').classList.add('on');const done=v=>{$('#dlg').classList.remove('on');$('#dlgOk').onclick=$('#dlgNo').onclick=null;r(v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false)})}
+const opts=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(t)}</option>`).join('');
+const sortedMatches=()=>[...D.matches].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||'').localeCompare(a.createdAt||''));
+
+function render(){
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+ const ms=sortedMatches();
+ $('#hdrMatch').innerHTML=ms.length?opts(ms.map(m=>[m.id,m.name+' · '+fmtD(m.date)]),S.matchId):'<option>Sin matches</option>';
+ if(!ready){$('#view').innerHTML='<p class="muted">Cargando datos…</p>';return}
+ ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory})[S.view]();
+}
+
+/* ---------- vista: matches ---------- */
+function vMatches(){
+ const m=M();
+ $('#view').innerHTML=`<div class="two">
+ <div><h2>Matches</h2>
+  <form class="card row" data-sub="newMatch" style="margin-bottom:14px">
+   <label style="flex:2 1 180px">Nombre<input id="nmName" required placeholder="Práctica sábado"></label>
+   <label style="flex:1 1 140px">Fecha<input id="nmDate" type="date" value="${today()}"></label>
+   <button class="pri">Crear match</button></form>
+  <div class="list">${sortedMatches().map(x=>`<button class="item${x.id===S.matchId?' on':''}" data-act="pickMatch" data-id="${esc(x.id)}"><span><b>${esc(x.name)}</b><br><span class="muted">${fmtD(x.date)} · ${x.stages.length} stage${x.stages.length===1?'':'s'} · ${(x.shooterIds||[]).length} tiradores${x.place?' · '+esc(x.place):''}</span></span><span class="muted">${D.runs.filter(r=>r.matchId===x.id).length} pasadas</span></button>`).join('')||`<div class="empty">Todavía no hay matches.<br><br><button data-act="demo">Cargar un ejemplo para probar</button></div>`}</div>
+ </div>
+ <div>${m?`<div class="card">
+  <div class="row"><label style="flex:2 1 200px">Nombre del match<input data-ch="mF" data-f="name" value="${esc(m.name)}"></label>
+  <label style="flex:1 1 140px">Fecha<input type="date" data-ch="mF" data-f="date" value="${esc(m.date)}"></label></div>
+  <div class="row" style="margin-top:10px"><label style="flex:2 1 200px">Lugar / club<input data-ch="mF" data-f="place" value="${esc(m.place||'')}" placeholder="Nombre del polígono"></label>
+  <div class="geo" style="flex:1 1 200px">Ubicación: ${geoLink(m.geo)}<br><button class="sm" data-act="matchGeo">Tomar ubicación GPS</button></div></div>
+  <h3>Stages</h3>
+  <div class="list">${m.stages.map(s=>`<div class="item" style="cursor:default"><span><b>${esc(s.name)}</b><br><span class="muted">${minRounds(s)} disparos mín. · ${stageMax(s)} pts máx.</span></span><span class="row"><button class="sm" data-act="editStage" data-id="${esc(s.id)}">Dibujar</button><button class="sm ghost" data-act="delStage" data-id="${esc(s.id)}">Borrar</button></span></div>`).join('')||'<p class="muted">Sin stages todavía.</p>'}</div>
+  <form class="row" data-sub="addStage" style="margin-top:10px"><label style="flex:1">Nueva stage<input id="nsName" placeholder="Stage ${m.stages.length+1}"></label><button>Agregar stage</button></form>
+  <h3>Participantes</h3>
+  ${D.shooters.length?`<div class="list">${D.shooters.map(s=>`<label class="item" style="cursor:pointer;color:var(--ink);font-size:16px"><span><b>${esc(s.name)}</b> <span class="muted">${esc(s.div)} · ${esc(s.pf)}</span></span><input type="checkbox" style="width:26px;height:26px" data-ch="toggleShooter" data-id="${esc(s.id)}"${(m.shooterIds||[]).includes(s.id)?' checked':''}></label>`).join('')}</div>`:'<p class="muted">Cargá tiradores en la pestaña Tiradores.</p>'}
+  <div class="row" style="margin-top:18px"><button class="ghost" data-act="delMatch">Borrar match</button></div>
+ </div>`:'<div class="empty">Elegí o creá un match.</div>'}</div></div>`;
+}
+
+/* ---------- vista: tiradores ---------- */
+function vShooters(){
+ $('#view').innerHTML=`<h2>Tiradores</h2>
+ <form class="card row" data-sub="addShooter" style="margin-bottom:16px">
+  <label style="flex:2 1 200px">Nombre y apellido<input id="shName" required></label>
+  <label style="flex:1 1 160px">División<select id="shDiv">${opts(DIVS.map(d=>[d,d]),'Production')}</select></label>
+  <label style="flex:1 1 120px">Factor<select id="shPf">${opts([['Minor','Minor'],['Major','Major']],'Minor')}</select></label>
+  <button class="pri">Agregar</button></form>
+ ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${opts([['Minor','Minor'],['Major','Major']],s.pf)}</select></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
+}
+
+/* ---------- dibujo de stage ---------- */
+function drawInner(st,o={}){
+ const W=st.w,H=st.h;let g=`<rect class="gnd" x="0" y="0" width="${W}" height="${H}" rx=".2"/>`;
+ for(let x=1;x<W;x++)g+=`<line class="${x%5?'gl':'gl5'}" x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;
+ for(let y=1;y<H;y++)g+=`<line class="${y%5?'gl':'gl5'}" x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
+ g+=`<rect class="berm" x="0" y="-.7" width="${W}" height=".6" rx=".15"/><text class="bermt" x="${W/2}" y="-.27">BERMA · ${W} × ${H} m</text>`;
+ const order=['wall','fault','start','barrel','hc'];
+ const els=[...st.els].sort((a,b)=>(order.includes(b.t)?1:0)-(order.includes(a.t)?1:0));
+ for(const e of els){
+  const k=T[e.t].k;let cls='';
+  if(o.score&&k){const v=sc[e.id];cls=k==='paper'?((v||[]).filter(Boolean).length>=(e.hits||2)?'done':'todo'):'done'}
+  g+=`<g class="el" data-eid="${esc(e.id)}" transform="translate(${e.x} ${e.y}) rotate(${e.r||0})">${e.len?`<rect x="${-e.len/2-.1}" y="-.4" width="${e.len+.2}" height=".8" fill="transparent"/>`:'<circle r=".6" fill="transparent"/>'}${ICON[e.t](e)}</g>`;
+  if(e.label)g+=`<text class="lbl ${cls}" x="${e.x}" y="${e.y+(e.len?.55:.95)}">${esc(e.label)}</text>`;
+  if(o.sel===e.id)g+=`<circle class="sel" cx="${e.x}" cy="${e.y}" r="${e.len?Math.max(.8,e.len/2+.2):.85}"/>`;
+ }
+ return g;
+}
+const drawStage=(st,o={})=>`<svg class="map" id="${o.id||'map'}" viewBox="-.4 -.9 ${st.w+.8} ${st.h+1.3}" role="img" aria-label="Plano de la stage ${esc(st.name)}">${drawInner(st,o)}</svg>`;
+function nextLabel(st,t){const p=T[t].p;if(!p)return'';let n=1;const used=new Set(st.els.map(e=>e.label));while(used.has(p+n))n++;return p+n}
+
+function vStage(){
+ const m=M(),st=ST();
+ if(!m){$('#view').innerHTML='<div class="empty">Primero creá un match en la pestaña Matches.</div>';return}
+ if(!st){$('#view').innerHTML=`<h2>Stage</h2>${m.stages.length?`<div class="list">${m.stages.map(s=>`<button class="item" data-act="editStage" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span class="muted">Dibujar</span></button>`).join('')}</div>`:'<div class="empty">Este match no tiene stages. Agregalas en Matches.</div>'}`;return}
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(st.name)}</h2>
+ <div class="row"><label>Stage<select data-ch="pickStage">${opts(m.stages.map(s=>[s.id,s.name]),st.id)}</select></label>
+ <label style="width:90px">Ancho m<input type="number" min="5" max="60" data-ch="stF" data-f="w" value="${st.w}"></label>
+ <label style="width:90px">Largo m<input type="number" min="5" max="60" data-ch="stF" data-f="h" value="${st.h}"></label></div></div>
+ <div class="ed">
+  <div class="pal">${GROUPS.map(([g,ts])=>`<h4>${g}</h4>${ts.map(t=>`<button class="sm" data-act="addEl" data-t="${t}">${iconSvg(t)}${T[t].n}</button>`).join('')}`).join('')}</div>
+  <div>${drawStage(st,{sel:S.sel})}<p class="muted" id="stSum"></p></div>
+  <div class="card" id="props"></div>
+ </div>`;
+ bindMap();vProps();
+}
+function stSum(){const st=ST();const p=$('#stSum');if(st&&p){const papers=st.els.filter(e=>T[e.t].k==='paper').length,steel=st.els.filter(e=>T[e.t].k==='steel').length;p.textContent=`${papers} papeles · ${steel} metales · ${st.els.filter(e=>e.t==='ns').length} no-shoots · ${minRounds(st)} disparos mínimos · ${stageMax(st)} puntos máximos. Arrastrá los elementos para moverlos; la berma está arriba.`}}
+function vProps(){
+ stSum();const st=ST(),e=st?.els.find(x=>x.id===S.sel),p=$('#props');if(!p)return;
+ if(!e){p.innerHTML='<h3 style="margin-top:0">Elemento</h3><p class="muted">Tocá un botón de la izquierda para agregar un elemento, o tocá uno del plano para editarlo.</p>';return}
+ const t=T[e.t];
+ p.innerHTML=`<h3 style="margin-top:0">${esc(e.t==='steel'&&e.name?e.name:t.n)}</h3>
+ <div style="display:grid;gap:10px">
+ ${t.p||e.label?`<label>Etiqueta<input data-ch="elF" data-f="label" value="${esc(e.label)}"></label>`:''}
+ ${e.t==='steel'?`<label>Nombre del metal<input data-ch="elF" data-f="name" value="${esc(e.name||'')}" placeholder="Ej.: Bruselas"></label>`:''}
+ ${t.k==='paper'?`<label>Impactos requeridos<select data-ch="elF" data-f="hits">${opts([1,2,3,4].map(n=>[String(n),String(n)]),String(e.hits||2))}</select></label>`:''}
+ ${t.len?`<label>Largo (m)<input type="number" step="0.1" min="0.3" max="20" data-ch="elF" data-f="len" value="${e.len}"></label>`:''}
+ <label>Giro: <span id="rotv">${e.r||0}°</span><input type="range" min="0" max="345" step="15" value="${e.r||0}" data-ch="elF" data-f="r" style="padding:0"></label>
+ <div class="row"><button class="sm" data-act="rot" data-d="-15">⟲ 15°</button><button class="sm" data-act="rot" data-d="15">⟳ 15°</button></div>
+ <p class="muted" style="margin:0">Posición: ${f2(e.x)} m, ${f2(e.y)} m</p>
+ <div class="row"><button class="sm" data-act="dupEl">Duplicar</button><button class="sm ghost" data-act="delEl">Borrar</button></div></div>`;
+}
+let drag=null;
+function svgPt(svg,e){const m=svg.getScreenCTM().inverse();return new DOMPoint(e.clientX,e.clientY).matrixTransform(m)}
+function bindMap(){
+ const svg=$('#map');if(!svg)return;
+ svg.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-eid]'),st=ST();if(!g){S.sel=null;svg.innerHTML=drawInner(st,{sel:null});vProps();return}
+  const el=st.els.find(x=>x.id===g.dataset.eid),p=svgPt(svg,e);S.sel=el.id;drag={el,dx:p.x-el.x,dy:p.y-el.y,moved:false};
+  try{svg.setPointerCapture(e.pointerId)}catch(_){}svg.innerHTML=drawInner(st,{sel:S.sel});vProps();e.preventDefault()});
+ svg.addEventListener('pointermove',e=>{if(!drag)return;const st=ST(),p=svgPt(svg,e),sn=v=>Math.round(v*4)/4;
+  const nx=Math.min(st.w,Math.max(0,sn(p.x-drag.dx))),ny=Math.min(st.h,Math.max(0,sn(p.y-drag.dy)));
+  if(nx!==drag.el.x||ny!==drag.el.y){drag.el.x=nx;drag.el.y=ny;drag.moved=true;svg.innerHTML=drawInner(st,{sel:S.sel})}});
+ const end=()=>{if(drag?.moved){saveMatch();vProps()}drag=null};
+ svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+}
+function redrawMap(){const st=ST(),svg=$('#map');if(svg&&st)svg.innerHTML=drawInner(st,{sel:S.sel})}
+
+/* ---------- vista: tirar ---------- */
+function vShoot(){
+ const m=M();
+ if(!m){$('#view').innerHTML=`<div class="empty">Creá un match y una stage para empezar.<br><br><button class="pri" data-act="nav" data-v="matches">Ir a Matches</button> <button data-act="demo">Cargar ejemplo</button></div>`;return}
+ if(!ST()&&m.stages[0])S.stageId=m.stages[0].id;
+ const st=ST(),part=(m.shooterIds||[]).map(SH).filter(Boolean);
+ if(!part.find(s=>s.id===S.shooterId))S.shooterId=part[0]?.id||null;
+ $('#view').innerHTML=`<div class="row" style="margin-bottom:14px">
+  <label style="flex:1 1 200px">Stage<select data-ch="pickStage">${m.stages.length?opts(m.stages.map(s=>[s.id,s.name]),S.stageId):'<option>Sin stages</option>'}</select></label>
+  <label style="flex:1 1 220px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map(s=>[s.id,`${s.name} · ${s.div} ${s.pf}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label></div>
+ ${!part.length?'<p class="muted">Marcá los participantes del match en la pestaña Matches.</p>':''}
+ <div class="two"><div>
+  <div class="timer" id="tp"></div>
+  <div class="row" style="margin-top:12px">
+   <label style="flex:1 1 150px">Tiempo manual (s)<input id="manT" inputmode="decimal" placeholder="Usa el del timer" value="${esc(manualT)}" data-ch="manT"></label>
+   <button data-act="sim">Simular disparos</button><button class="ghost" data-act="resetStr">Nueva pasada</button></div>
+  <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet, con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie de la lista. Después iniciá cada pasada con el botón del timer: los disparos aparecen solos acá. Mantené la pantalla encendida mientras practicás.</p>
+  <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
+  ${st?`<h3>Plano</h3>${drawStage(st,{score:true,id:'smap'})}`:''}
+ </div>
+ <div class="card" id="scp"></div></div>`;
+ vTimer();vScore();
+ $('#smap')?.addEventListener('click',e=>{const g=e.target.closest('[data-eid]');const r=g&&document.getElementById('row-'+g.dataset.eid);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),900)}});
+}
+function vTimer(){
+ const tp=$('#tp');if(!tp)return;const sh=live.shots;
+ const lab={idle:'Esperando inicio',run:'En curso',done:'Terminada'}[live.state];
+ tp.innerHTML=`<div class="row" style="justify-content:space-between"><span class="state${live.state==='run'?' run':''}">${lab}${live.src==='sim'?' · simulación':''}</span><span class="muted" style="color:#c3cad0">${sh.length} disparos</span></div>
+ <div class="big">${f2(curTime())}</div>
+ <div class="sub"><span>Primer disparo <b>${sh.length?f2(sh[0]/1000):'–'}</b></span><span>Último split <b>${sh.length>1?f2((sh.at(-1)-sh.at(-2))/1000):'–'}</b></span>${manualT?'<span>Tiempo manual</span>':''}</div>
+ <div class="shots">${sh.map((t,i)=>`<span>${i+1}: ${f2(t/1000)}${i?`<i>+${f2((t-sh[i-1])/1000)}</i>`:''}</span>`).join('')}</div>`;
+}
+function vScore(){
+ const p=$('#scp'),st=ST(),sh=SH(S.shooterId);if(!p)return;
+ if(!st){p.innerHTML='<p class="muted">Sin stage.</p>';return}
+ const sc_=st.els.filter(e=>T[e.t].k);
+ if(!sc_.length){p.innerHTML='<p class="muted">Esta stage no tiene blancos. Dibujalos en la pestaña Stage.</p>';return}
+ const pf=sh?.pf||'Minor',c=calc(st,sc,pf),t=curTime(),hf=t>0?c.pts/t:0;
+ const rows=sc_.map(e=>{const k=T[e.t].k,v=sc[e.id];let ctl='';
+  if(k==='paper'){ctl=`<div class="hits">${Array.from({length:e.hits||2},(_,i)=>`<div class="hit">${['A','C','D','M'].map(z=>`<button class="${v?.[i]===z?'on':''}${z==='M'?' m':''}" data-act="hit" data-e="${esc(e.id)}" data-i="${i}" data-z="${z}" aria-label="Impacto ${i+1} ${z}">${z}</button>`).join('')}</div>`).join('')}</div>`}
+  else if(k==='ns'){ctl=`<div class="cnt"><button class="sm" data-act="ns" data-e="${esc(e.id)}" data-d="-1">−</button><b>${v||0}</b><button class="sm" data-act="ns" data-e="${esc(e.id)}" data-d="1">+</button><span class="muted">impactos en no-shoot</span></div>`}
+  else{ctl=`<div class="hit"><button class="${v!==false?'on':''}" data-act="steel" data-e="${esc(e.id)}" data-v="1">Cayó</button><button class="${v===false?'on m':''}" data-act="steel" data-e="${esc(e.id)}" data-v="0">Miss</button></div>`}
+  return`<div class="srow" id="row-${esc(e.id)}"><div class="tg">${esc(e.label||'—')}<small>${esc(e.t==='steel'&&e.name?e.name:T[e.t].n)}</small></div>${ctl}</div>`}).join('');
+ p.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Puntuación</h3><span class="muted">${esc(sh?sh.name+' · '+sh.pf:'Sin tirador')}</span></div>
+ <div class="tot"><div>Tiempo<b>${f2(t)}</b></div><div>Puntos<b>${c.pts}</b></div><div class="hf">Hit factor<b>${hf.toFixed(4)}</b></div><div>A / C / D<b>${c.A}/${c.C}/${c.D}</b></div><div>Metal<b>${c.SH}</b></div><div>Miss / NS<b>${c.M}/${c.NS}</b></div></div>
+ ${rows}
+ <div class="srow"><div class="tg">PE<small>Procedurales</small></div><div class="cnt"><button class="sm" data-act="pe" data-d="-1">−</button><b>${sc._pe||0}</b><button class="sm" data-act="pe" data-d="1">+</button><span class="muted">−10 c/u</span></div></div>
+ <div class="row" style="margin-top:14px"><button class="pri" data-act="saveRun" style="flex:1">Guardar pasada</button></div>
+ <p class="muted">Los impactos sin marcar cuentan como miss. Puntos máximos de la stage: ${stageMax(st)}. Se guarda con fecha, hora y ubicación GPS.</p>`;
+}
+
+/* ---------- vista: resultados ---------- */
+function bestRuns(m,st){const by={};for(const r of D.runs)if(r.matchId===m.id&&r.stageId===st.id){const s=SH(r.shooterId);if(S.div&&(s?.div||r.div)!==S.div)continue;if(!by[r.shooterId]||r.hf>by[r.shooterId].hf)by[r.shooterId]=r}return Object.values(by).sort((a,b)=>b.hf-a.hf)}
+function vResults(){
+ const m=M();if(!m){$('#view').innerHTML='<div class="empty">Elegí un match.</div>';return}
+ const tot={};let html='';
+ for(const st of m.stages){const rs=bestRuns(m,st),best=rs[0]?.hf||0,max=stageMax(st);
+  html+=`<h3>${esc(st.name)} <span class="muted">· ${max} pts máx.</span></h3>${rs.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th class="n">Tiempo</th><th class="n">Puntos</th><th class="n">HF</th><th class="n">Pts stage</th><th class="n">%</th></tr></thead><tbody>${rs.map((r,i)=>{const sp=best?r.hf/best*max:0;const nm=SH(r.shooterId)?.name||r.shooterName;tot[r.shooterId]=tot[r.shooterId]||{name:nm,div:SH(r.shooterId)?.div||r.div,pts:0,n:0};tot[r.shooterId].pts+=sp;tot[r.shooterId].n++;return`<tr><td>${i+1}</td><td>${esc(nm)}</td><td class="n">${f2(r.time)}</td><td class="n">${r.points}</td><td class="n">${r.hf.toFixed(4)}</td><td class="n">${sp.toFixed(4)}</td><td class="n">${best?(r.hf/best*100).toFixed(2):'0'}%</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas en esta stage.</p>'}`}
+ const ov=Object.values(tot).sort((a,b)=>b.pts-a.pts),top=ov[0]?.pts||0;
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(m.name)}</h2><label>División<select data-ch="resDiv">${opts([['','Todas'],...DIVS.map(d=>[d,d])],S.div)}</select></label></div>
+ <p class="muted">Se toma la mejor pasada de cada tirador en cada stage. ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</p>
+ <h3>General</h3>${ov.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th>División</th><th class="n">Stages</th><th class="n">Puntos</th><th class="n">%</th></tr></thead><tbody>${ov.map((o,i)=>`<tr><td>${i+1}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.div)}</td><td class="n">${o.n}</td><td class="n">${o.pts.toFixed(4)}</td><td class="n">${top?(o.pts/top*100).toFixed(2):'0'}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hay pasadas guardadas.</p>'}${html}`;
+}
+
+/* ---------- vista: historial ---------- */
+function vHistory(){
+ const rs=D.runs.filter(r=>!S.hShooter||r.shooterId===S.hShooter).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Historial</h2>
+ <div class="row"><label>Tirador<select data-ch="hShooter">${opts([['','Todos'],...D.shooters.map(s=>[s.id,s.name])],S.hShooter)}</select></label>
+ <button class="sm" data-act="expJson">Copia de seguridad</button><button class="sm" data-act="expCsv">Exportar CSV</button>
+ <label class="sm" style="display:inline-flex"><span class="muted" style="align-self:center">Importar</span><input type="file" accept=".json,application/json" data-ch="impJson" style="max-width:190px;padding-top:8px"></label></div></div>
+ <p class="muted">${rs.length} pasadas guardadas.</p>
+ <div class="list">${rs.map(r=>`<details class="card"><summary><span class="row" style="justify-content:space-between;display:inline-flex;width:calc(100% - 24px)"><span><b>${esc(r.shooterName)}</b> · ${esc(r.matchName)} / ${esc(r.stageName)}</span><span>${fmtDT(r.createdAt)} · <b>${f2(r.time)} s</b> · HF <b>${r.hf.toFixed(4)}</b></span></span></summary>
+  <p>${r.points} puntos · A ${r.tot.A} · C ${r.tot.C} · D ${r.tot.D} · Metal ${r.tot.SH} · Miss ${r.tot.M} · NS ${r.tot.NS} · PE ${r.tot.PE} · ${esc(r.pf)} · ${({timer:'timer',manual:'tiempo manual',sim:'simulación'})[r.src]||''}</p>
+  <p class="geo">Ubicación: ${geoLink(r.geo)}</p>
+  ${r.shots?.length?`<p class="muted">Disparos: ${r.shots.map((t,i)=>f2(t/1000)+(i?` (+${f2((t-r.shots[i-1])/1000)})`:'')).join(' · ')}</p>`:''}
+  <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
+}
+
+/* ---------- Bluetooth Special Pie ---------- */
+const BT={dev:null,buf:[]};let dbg=[];let wake=null;
+function setBt(s,msg){const d=$('#btDot');d.className='dot'+(s==='on'?' on':s==='wait'?' wait':'');$('#btTxt').textContent=msg;$('#btBtn').textContent=s==='on'?'Desconectar':'Conectar timer';$('#btBtn').classList.toggle('pri',s!=='on')}
+async function btConnect(){
+ if(BT.dev?.gatt?.connected){BT.dev.gatt.disconnect();return}
+ if(!navigator.bluetooth){toast('Este navegador no tiene Bluetooth web: abrí la app en Chrome de la tablet');return}
+ try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0xfff0]},{namePrefix:'SP'},{namePrefix:'M1A2'},{namePrefix:'Special'}],optionalServices:[0xfff0]});
+  BT.dev=dev;dev.addEventListener('gattserverdisconnected',()=>{setBt('off','Timer desconectado');toast('Se desconectó el timer')});await btOpen()}
+ catch(e){if(e.name==='NotFoundError')return;if(e.name==='SecurityError'||e.name==='NotAllowedError')toast('Esta vista no permite Bluetooth: abrí la app en Chrome de la tablet');else toast('Error: '+e.message);setBt('off','Timer desconectado')}
+}
+async function btOpen(){
+ setBt('wait','Conectando…');
+ const srv=await BT.dev.gatt.connect(),svc=await srv.getPrimaryService(0xfff0),ch=await svc.getCharacteristic(0xfff1);
+ await ch.startNotifications();
+ ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;onBytes(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))});
+ setBt('on',BT.dev.name||'Timer conectado');toast('Timer conectado');
+ try{wake=await navigator.wakeLock?.request('screen')}catch(_){}
+}
+function onBytes(u){
+ dbg.unshift([...u].map(b=>b.toString(16).padStart(2,'0')).join(' '));dbg=dbg.slice(0,12);const pd=$('#dbg');if(pd)pd.textContent=dbg.join('\n');
+ BT.buf.push(...u);const b=BT.buf;
+ while(true){let s=-1;for(let i=0;i<b.length-1;i++)if(b[i]===0xF8&&b[i+1]===0xF9){s=i;break}
+  if(s<0){BT.buf=b.slice(-1);return}if(s>0)b.splice(0,s);if(b.length<3)return;
+  const ty=b[2],len=ty===0x36?10:(ty===0x34||ty===0x18)?6:0;let L=len;
+  if(!L){for(let i=3;i<b.length-1;i++)if(b[i]===0xF9&&b[i+1]===0xF8){L=i+2;break}if(!L)return}
+  if(b.length<L)return;const f=b.splice(0,L);if(f[L-2]===0xF9&&f[L-1]===0xF8)onFrame(f)}
+}
+function onFrame(f){
+ if(f[2]===0x34)startString('timer');
+ else if(f[2]===0x36){if(live.state!=='run')startString('timer');live.shots.push(f[4]*1000+f[5]*10);manualT='';const mi=$('#manT');if(mi)mi.value='';vTimer();vScore()}
+ else if(f[2]===0x18){live.state='done';vTimer();toast('Pasada terminada: '+f2(curTime())+' s')}
+}
+function startString(src){
+ if(live.shots.length&&live.state!=='idle'&&!live.saved)toast('La pasada anterior no se guardó');
+ live={shots:[],state:'run',src};sc={};manualT='';const mi=$('#manT');if(mi)mi.value='';
+ if(S.view==='shoot'){vTimer();vScore();redrawScoreMap()}
+}
+function redrawScoreMap(){const st=ST(),s=$('#smap');if(st&&s)s.innerHTML=drawInner(st,{score:true})}
+let simT=[];
+function simulate(){simT.forEach(clearTimeout);const st=ST();const n=Math.max(4,st?minRounds(st):6);startString('sim');let t=1200+Math.random()*600;
+ for(let i=0;i<n;i++){const ms=Math.round(t/10)*10;simT.push(setTimeout(()=>onFrame([0xF8,0xF9,0x36,0,Math.floor(ms/1000),Math.floor(ms%1000/10),i,0,0xF9,0xF8]),ms/4));t+=180+Math.random()*(i%2?900:250)}
+ simT.push(setTimeout(()=>{onFrame([0xF8,0xF9,0x18,1,0xF9,0xF8]);live.src='sim';vTimer()},t/4+100))}
+
+/* ---------- export / import ---------- */
+async function offerFile(name,text,type){
+ if(window.claude?.use){try{const dl=await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(dl){await dl.save({filename:name,data:text});return}}catch(e){}
+  try{await navigator.clipboard.writeText(text);toast('Copiado al portapapeles')}catch(e){toast('No se pudo exportar')}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+
+/* ---------- acciones ---------- */
+const ACT={
+ nav:b=>{S.view=b.dataset.v;render();scrollTo(0,0)},
+ btConnect,
+ pickMatch:b=>{S.matchId=b.dataset.id;S.stageId=null;render()},
+ matchGeo:async()=>{const m=M();toast('Buscando GPS…');const g=await getGeo();if(!g){toast('No se pudo obtener la ubicación (permiso o GPS apagado)');return}m.geo=g;saveMatch();render()},
+ delMatch:async()=>{const m=M();if(!m||!await ask(`¿Borrar el match "${m.name}" con sus stages? Las pasadas quedan en el historial.`))return;D.matches=D.matches.filter(x=>x!==m);Store.del('matches',m.id);S.matchId=sortedMatches()[0]?.id||null;S.stageId=null;render()},
+ editStage:b=>{S.stageId=b.dataset.id;S.sel=null;S.view='stage';render()},
+ delStage:async b=>{const m=M(),s=m.stages.find(x=>x.id===b.dataset.id);if(!await ask(`¿Borrar la stage "${s.name}"?`))return;m.stages=m.stages.filter(x=>x!==s);if(S.stageId===s.id)S.stageId=null;saveMatch();render()},
+ delShooter:async b=>{const s=SH(b.dataset.id);if(!await ask(`¿Borrar a ${s.name}? Sus pasadas quedan en el historial.`))return;D.shooters=D.shooters.filter(x=>x!==s);Store.del('shooters',s.id);for(const m of D.matches)if(m.shooterIds?.includes(s.id)){m.shooterIds=m.shooterIds.filter(i=>i!==s.id);Store.put('matches',m)}render()},
+ addEl:b=>{const st=ST(),t=b.dataset.t,n=st.els.length;const e={id:uid(),t,x:Math.min(st.w-1,2+(n*1.5)%(st.w-3)),y:Math.min(st.h-1,2+Math.floor(n*1.5/(st.w-3))*1.5),r:0,label:nextLabel(st,t)};if(T[t].len)e.len=T[t].len;if(T[t].hits)e.hits=T[t].hits;st.els.push(e);S.sel=e.id;saveMatch();redrawMap();vProps()},
+ rot:b=>{const e=ST().els.find(x=>x.id===S.sel);e.r=((e.r||0)+ +b.dataset.d+360)%360;saveMatch();redrawMap();vProps()},
+ dupEl:()=>{const st=ST(),e=st.els.find(x=>x.id===S.sel),c={...e,id:uid(),x:Math.min(st.w,e.x+1),label:e.label?nextLabel(st,e.t):''};st.els.push(c);S.sel=c.id;saveMatch();redrawMap();vProps()},
+ delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
+ hit:b=>{const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;vScore();redrawScoreMap()},
+ ns:b=>{const e=b.dataset.e;sc[e]=Math.max(0,(sc[e]||0)+ +b.dataset.d);vScore()},
+ steel:b=>{sc[b.dataset.e]=b.dataset.v==='1';vScore()},
+ pe:b=>{sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);vScore()},
+ sim:simulate,
+ resetStr:()=>{simT.forEach(clearTimeout);live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
+ saveRun:async()=>{
+  const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
+  if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
+  const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
+  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,createdAt:new Date().toISOString(),geo:null};
+  D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
+  const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id;
+  live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render();
+  const g=await getGeo();if(g){r.geo=g;if(!m.geo){m.geo=g;Store.put('matches',m)}}
+  await Store.put('runs',r);
+ },
+ delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
+ expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
+ expCsv:()=>{const h=['fecha_hora','match','stage','tirador','division','factor','tiempo','puntos','hf','A','C','D','metal','miss','ns','pe','lat','lng','origen','disparos'];
+  const rows=D.runs.map(r=>[fmtDT(r.createdAt),r.matchName,r.stageName,r.shooterName,r.div,r.pf,r.time,r.points,r.hf,r.tot.A,r.tot.C,r.tot.D,r.tot.SH,r.tot.M,r.tot.NS,r.tot.PE,r.geo?.lat??'',r.geo?.lng??'',r.src,(r.shots||[]).map(t=>f2(t/1000)).join(' ')]);
+  offerFile('timer-ipsc-'+today()+'.csv','\ufeff'+[h,...rows].map(x=>x.map(csvq).join(',')).join('\n'),'text/csv')},
+ demo:async()=>{
+  const sh=[['Martín Gómez','Production','Minor'],['Lucía Fernández','Standard','Major'],['Diego Romero','Production Optics','Minor']].map(([name,div,pf])=>({id:uid(),name:name+' (ejemplo)',div,pf}));
+  const el=(t,x,y,r=0,label='',len)=>{const e={id:uid(),t,x,y,r,label};if(len)e.len=len;if(T[t].hits)e.hits=2;return e};
+  const st={id:uid(),name:'Stage 1 · El pasillo',w:16,h:12,els:[el('fault',8,10,0,'',8),el('start',8,10.8),el('wall',5,6,90,'',3.6),el('wall',11,6,90,'',3.6),el('paper',3,2,0,'T1'),el('paper',5,1.5,0,'T2'),el('ns',4,2.2,0,'NS1'),el('popper',8,1.5,0,'S1'),el('plate',9.5,2,0,'S2'),el('paper',12,2,0,'T3'),el('hc',12,3.4,0,'',1),el('swinger',14,1.5,0,'S3'),el('paper',11,1.5,0,'T4'),el('barrel',8,7.5)]};
+  const m={id:uid(),name:'Práctica de ejemplo',date:today(),place:'',stages:[st],shooterIds:sh.map(s=>s.id),createdAt:new Date().toISOString()};
+  D.shooters.push(...sh);D.matches.push(m);S.matchId=m.id;S.stageId=st.id;S.view='shoot';render();
+  for(const s of sh)await Store.put('shooters',s);await Store.put('matches',m);toast('Ejemplo cargado: podés borrarlo cuando quieras')
+ }
+};
+const CH={
+ hdrMatch:b=>{S.matchId=b.value;S.stageId=null;S.sel=null;render()},
+ mF:b=>{const m=M();m[b.dataset.f]=b.value;saveMatch();render()},
+ toggleShooter:b=>{const m=M(),id=b.dataset.id;m.shooterIds=(m.shooterIds||[]).filter(x=>x!==id);if(b.checked)m.shooterIds.push(id);saveMatch()},
+ shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;Store.put('shooters',s)},
+ pickStage:b=>{S.stageId=b.value;S.sel=null;sc={};render()},
+ pickShooter:b=>{S.shooterId=b.value;vScore()},
+ stF:b=>{const st=ST();st[b.dataset.f]=Math.max(5,Math.min(60,Math.round(+b.value)||16));saveMatch();render()},
+ elF:b=>{const e=ST().els.find(x=>x.id===S.sel),f=b.dataset.f;e[f]=f==='hits'||f==='r'?+b.value:f==='len'?Math.max(.3,+b.value||1):b.value;saveMatch();redrawMap();if(f!=='r')vProps();else $('#rotv').textContent=e.r+'°'},
+ manT:b=>{manualT=b.value.trim();vTimer();vScore()},
+ resDiv:b=>{S.div=b.value;render()},
+ hShooter:b=>{S.hShooter=b.value;render()},
+ impJson:async b=>{const f=b.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const c of['shooters','matches','runs'])for(const o of j[c]||[]){if(!o?.id)continue;const i=D[c].findIndex(x=>x.id===o.id);if(i>=0)D[c][i]=o;else D[c].push(o);await Store.put(c,o);n++}toast(n+' registros importados');if(!S.matchId)S.matchId=sortedMatches()[0]?.id||null;render()}catch(e){toast('Archivo no válido')}}
+};
+const SUB={
+ newMatch:()=>{const m={id:uid(),name:$('#nmName').value.trim()||'Práctica',date:$('#nmDate').value||today(),place:'',stages:[],shooterIds:D.shooters.map(s=>s.id),createdAt:new Date().toISOString(),geo:null};D.matches.push(m);S.matchId=m.id;S.stageId=null;Store.put('matches',m);render();getGeo().then(g=>{if(g){m.geo=g;Store.put('matches',m);if(S.view==='matches')render()}})},
+ addStage:()=>{const m=M(),s={id:uid(),name:$('#nsName').value.trim()||'Stage '+(m.stages.length+1),w:16,h:12,els:[]};m.stages.push(s);saveMatch();render()},
+ addShooter:()=>{const s={id:uid(),name:$('#shName').value.trim(),div:$('#shDiv').value,pf:$('#shPf').value};if(!s.name)return;D.shooters.push(s);Store.put('shooters',s);const m=M();if(m){m.shooterIds=[...(m.shooterIds||[]),s.id];saveMatch()}render();$('#shName')?.focus()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.closest('svg')){e.preventDefault();ACT[b.dataset.act]?.(b,e)}});
+document.addEventListener('change',e=>{const b=e.target.closest('[data-ch]');if(b)CH[b.dataset.ch]?.(b)});
+document.addEventListener('input',e=>{const b=e.target;if(b.dataset?.ch==='elF'&&b.dataset.f==='r')CH.elF(b)});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-sub]');if(f){e.preventDefault();SUB[f.dataset.sub]?.()}});
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&BT.dev?.gatt?.connected&&(!wake||wake.released))try{wake=await navigator.wakeLock?.request('screen')}catch(_){}});
+
+window.claude?.hot?.snapshot?.(()=>({S,live,sc,manualT}));
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
+addEventListener('online',()=>toast('Volvió internet'));addEventListener('offline',()=>toast('Sin internet: la app sigue funcionando y guarda en la tablet'));
+async function start(h){
+ if(h?.S){Object.assign(S,h.S);live=h.live||live;sc=h.sc||{};manualT=h.manualT||''}
+ render();await Store.init();
+ for(const c of['shooters','matches','runs'])try{D[c]=await Store.load(c)}catch(e){toast('No se pudieron leer los datos')}
+ ready=true;if(!M())S.matchId=sortedMatches()[0]?.id||null;render();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
