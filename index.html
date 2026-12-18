@@ -475,6 +475,7 @@ function vShoot(){
    <label style="flex:1 1 150px">Tiempo manual (s)<input id="manT" inputmode="decimal" placeholder="Usa el del timer" value="${esc(manualT)}" data-ch="manT"></label>
    <button data-act="sim">Simular disparos</button><button class="ghost" data-act="resetStr">Nueva pasada</button></div>
   <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet, con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie de la lista. Después iniciá cada pasada con el botón del timer: los disparos aparecen solos acá. Mantené la pantalla encendida mientras practicás.</p>
+  <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b> al mismo timer (no hace falta volver a elegirlo). <b>Importante:</b> el Special Pie <b>no puede reenviar</b> los disparos de una pasada ya hecha; si el corte fue justo durante una pasada, leé el tiempo en la pantalla del timer y cargalo en <b>Tiempo manual</b>.</p>
   <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
   ${st?`<h3>Plano${st.cond?` · Condición ${st.cond} de inicio`:''}</h3>${st.cond?`<p class="muted" style="margin:-4px 0 8px">${CONDS[st.cond]}</p>`:''}${drawStage(st,{score:true,id:'smap'})}`:''}
  </div>
@@ -579,25 +580,32 @@ function vHistory(){
   <p>${r.points} puntos · A ${r.tot.A} · C ${r.tot.C} · D ${r.tot.D} · Metal ${r.tot.SH} · Miss ${r.tot.M} · NS ${r.tot.NS} · PE ${r.tot.PE}${r.tot.FE?` · Sin encarar ${r.tot.FE}`:''} · ${esc(r.pf)} · ${({timer:'timer',manual:'tiempo manual',sim:'simulación'})[r.src]||''}</p>
   ${r.obs?`<p><b>Obs.:</b> ${esc(r.obs)}</p>`:''}
   <p class="geo">Ubicación: ${geoLink(r.geo)}</p>
-  ${r.shots?.length?`<p class="muted">Disparos: ${r.shots.map((t,i)=>f2(t/1000)+(i?` (+${f2((t-r.shots[i-1])/1000)})`:'')).join(' · ')}</p>`:''}
+  ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
 
 /* ---------- Bluetooth Special Pie ---------- */
-const BT={dev:null,buf:[]};let dbg=[];let wake=null;
+const BT={dev:null,buf:[],manual:false,retry:null};let dbg=[];let wake=null;
 function setBt(s,msg){const d=$('#btDot');d.className='dot'+(s==='on'?' on':s==='wait'?' wait':'');$('#btTxt').textContent=msg;$('#btBtn').textContent=s==='on'?'Desconectar':'Conectar timer';$('#btBtn').classList.toggle('pri',s!=='on')}
+function onCharValue(e){const v=e.target.value;onBytes(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))}
 async function btConnect(){
- if(BT.dev?.gatt?.connected){BT.dev.gatt.disconnect();return}
+ if(BT.dev?.gatt?.connected){BT.manual=true;clearTimeout(BT.retry);BT.dev.gatt.disconnect();return}
+ if(BT.dev&&!navigator.bluetooth){} // noop
  if(!navigator.bluetooth){toast('Este navegador no tiene Bluetooth web: abrí la app en Chrome de la tablet');return}
  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0xfff0]},{namePrefix:'SP'},{namePrefix:'M1A2'},{namePrefix:'Special'}],optionalServices:[0xfff0]});
-  BT.dev=dev;dev.addEventListener('gattserverdisconnected',()=>{setBt('off','Timer desconectado');toast('Se desconectó el timer')});await btOpen()}
+  BT.dev=dev;BT.manual=false;dev.removeEventListener('gattserverdisconnected',onDisconnect);dev.addEventListener('gattserverdisconnected',onDisconnect);await btOpen()}
  catch(e){if(e.name==='NotFoundError')return;if(e.name==='SecurityError'||e.name==='NotAllowedError')toast('Esta vista no permite Bluetooth: abrí la app en Chrome de la tablet');else toast('Error: '+e.message);setBt('off','Timer desconectado')}
 }
+function onDisconnect(){clearTimeout(BT.retry);try{if(wake&&!wake.released)wake.release()}catch(_){}
+ if(BT.manual){BT.manual=false;setBt('off','Timer desconectado');toast('Timer desconectado');return}
+ setBt('wait','Timer perdido: reconectando…');toast('Se perdió el timer: reconectando sola…');reconnect(0)}
+async function reconnect(n){if(!BT.dev||BT.manual)return;
+ try{await btOpen()}catch(e){if(BT.manual)return;setBt('wait','Reconectando… ('+(n+1)+')');BT.retry=setTimeout(()=>reconnect(n+1),Math.min(5000,700+n*500))}}
 async function btOpen(){
  setBt('wait','Conectando…');
  const srv=await BT.dev.gatt.connect(),svc=await srv.getPrimaryService(0xfff0),ch=await svc.getCharacteristic(0xfff1);
  await ch.startNotifications();
- ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;onBytes(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))});
+ ch.removeEventListener('characteristicvaluechanged',onCharValue);ch.addEventListener('characteristicvaluechanged',onCharValue);
  setBt('on',BT.dev.name||'Timer conectado');toast('Timer conectado');
  try{wake=await navigator.wakeLock?.request('screen')}catch(_){}
 }
