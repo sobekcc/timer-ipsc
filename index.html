@@ -222,10 +222,10 @@ const T={
 const GROUPS=[['Papel',['paper','mini','ns']],['Metales',['popper','minipop','plate','rplate','swinger','steel']],['Escenario',['wall','hc','fault','start','barrel']]];
 // Blanco IPSC oficial (Apéndice B2): octógono 450x570 mm. Zonas A/C corridas hacia arriba
 // (A 25-350 mm, C 25-450 mm desde arriba) => abajo queda una zona D más grande. Esquinas en punta.
-const OCTA='-.1,-.38 .1,-.38 .3,-.127 .3,.127 .1,.38 -.1,.38 -.3,.127 -.3,-.127';
-const OCTC='-.066,-.347 .066,-.347 .2,-.177 .2,.05 .066,.22 -.066,.22 -.2,.05 -.2,-.177';
-const OCTA_A='-.033,-.347 .033,-.347 .1,-.262 .1,.002 .033,.087 -.033,.087 -.1,.002 -.1,-.262';
-const PAPER='<g stroke="#5e4729" stroke-width=".02" stroke-linejoin="miter">'
+const OCTA='-.09,-.38 .09,-.38 .268,-.127 .268,.127 .09,.38 -.09,.38 -.268,.127 -.268,-.127';
+const OCTC='-.05,-.347 .05,-.347 .16,-.22 .16,.02 .05,.136 -.05,.136 -.16,.02 -.16,-.22';
+const OCTA_A='-.025,-.329 .025,-.329 .075,-.23 .075,-.08 .025,.017 -.025,.017 -.075,-.08 -.075,-.23';
+const PAPER='<g stroke="#5e4729" stroke-width=".018" stroke-linejoin="miter">'
 +`<polygon points="${OCTA}" fill="#c9a46a"/>`
 +`<polygon points="${OCTC}" fill="#bd9358"/>`
 +`<polygon points="${OCTA_A}" fill="#a9803f"/>`
@@ -429,11 +429,11 @@ function redrawMap(){const st=ST(),svg=$('#map');if(svg&&st)svg.innerHTML=drawIn
 
 /* ---------- ayuda gráfica de puntuación ---------- */
 function scoreHelp(){
- const diag=`<svg viewBox="-.4 -.48 .8 .96" style="width:120px;height:auto;flex:none">${PAPER}`
+ const diag=`<svg viewBox="-.33 -.42 .66 .84" style="width:110px;height:auto;flex:none">${PAPER}`
  +`<g font-family="Barlow Condensed,sans-serif" font-weight="800" text-anchor="middle">`
- +`<text x="0" y="-.09" font-size=".13" fill="#fff">A</text>`
- +`<text x=".145" y="-.03" font-size=".1" fill="#3c2e18">C</text>`
- +`<text x="0" y=".31" font-size=".1" fill="#3c2e18">D</text>`
+ +`<text x="0" y="-.11" font-size=".12" fill="#fff">A</text>`
+ +`<text x=".105" y="-.05" font-size=".09" fill="#3c2e18">C</text>`
+ +`<text x="0" y=".29" font-size=".095" fill="#3c2e18">D</text>`
  +`</g></svg>`;
  const ic=t=>`<svg class="ic" viewBox="-.6 -.6 1.2 1.2">${ICON[t]({})}</svg>`;
  return `<details class="card" style="margin-top:12px"><summary>¿Cómo se puntúa? (Alfa, Charly, Delta…)</summary>
