@@ -596,15 +596,20 @@ function vHistory(){
 
 /* ---------- Bluetooth Special Pie ---------- */
 const BT={dev:null,buf:[],manual:false,retry:null};let dbg=[];let wake=null;
+const SVC='0000fff0-0000-1000-8000-00805f9b34fb',CHR='0000fff1-0000-1000-8000-00805f9b34fb';
 function setBt(s,msg){const d=$('#btDot');d.className='dot'+(s==='on'?' on':s==='wait'?' wait':'');$('#btTxt').textContent=msg;$('#btBtn').textContent=s==='on'?'Desconectar':'Conectar timer';$('#btBtn').classList.toggle('pri',s!=='on')}
 function onCharValue(e){const v=e.target.value;onBytes(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))}
 async function btConnect(){
  if(BT.dev?.gatt?.connected){BT.manual=true;clearTimeout(BT.retry);BT.dev.gatt.disconnect();return}
  if(BT.dev&&!navigator.bluetooth){} // noop
  if(!navigator.bluetooth){toast('Este navegador no tiene Bluetooth web: abrí la app en Chrome de la tablet');return}
- try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0xfff0]},{namePrefix:'SP'},{namePrefix:'M1A2'},{namePrefix:'Special'}],optionalServices:[0xfff0]});
+ try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'SP'},{namePrefix:'M1A2'},{namePrefix:'Special'}],optionalServices:[SVC]});
   BT.dev=dev;BT.manual=false;dev.removeEventListener('gattserverdisconnected',onDisconnect);dev.addEventListener('gattserverdisconnected',onDisconnect);await btOpen()}
- catch(e){if(e.name==='NotFoundError')return;if(e.name==='SecurityError'||e.name==='NotAllowedError')toast('Esta vista no permite Bluetooth: abrí la app en Chrome de la tablet');else toast('Error: '+e.message);setBt('off','Timer desconectado')}
+ catch(e){const m=(e&&e.message)||(e&&e.name)||'desconocido';dbg.unshift('ERR conexión: '+((e&&e.name)||'')+' '+m);dbg=dbg.slice(0,12);
+  if(e&&e.name==='NotFoundError')return;
+  if(e&&(e.name==='SecurityError'||e.name==='NotAllowedError'))toast('Permiso de Bluetooth: en Ajustes del iPhone → Bluefy, activá el acceso a Bluetooth');
+  else toast('Error al conectar: '+m+' (apagá y prendé el timer, y que no esté conectado a otro equipo)');
+  setBt('off','Timer desconectado')}
 }
 function onDisconnect(){clearTimeout(BT.retry);try{if(wake&&!wake.released)wake.release()}catch(_){}
  if(BT.manual){BT.manual=false;setBt('off','Timer desconectado');toast('Timer desconectado');return}
@@ -613,7 +618,7 @@ async function reconnect(n){if(!BT.dev||BT.manual)return;
  try{await btOpen()}catch(e){if(BT.manual)return;setBt('wait','Reconectando… ('+(n+1)+')');BT.retry=setTimeout(()=>reconnect(n+1),Math.min(5000,700+n*500))}}
 async function btOpen(){
  setBt('wait','Conectando…');
- const srv=await BT.dev.gatt.connect(),svc=await srv.getPrimaryService(0xfff0),ch=await svc.getCharacteristic(0xfff1);
+ const srv=await BT.dev.gatt.connect(),svc=await srv.getPrimaryService(SVC),ch=await svc.getCharacteristic(CHR);
  await ch.startNotifications();
  ch.removeEventListener('characteristicvaluechanged',onCharValue);ch.addEventListener('characteristicvaluechanged',onCharValue);
  setBt('on',BT.dev.name||'Timer conectado');toast('Timer conectado');
