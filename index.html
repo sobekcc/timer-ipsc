@@ -289,14 +289,14 @@ const geoLink=g=>g?`<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" ta
 function stageMax(st){let m=0;for(const e of st.els){const k=T[e.t].k;if(k==='paper')m+=5*(e.hits||2);else if(k==='steel')m+=5}return m}
 function minRounds(st){let m=0;for(const e of st.els){const k=T[e.t].k;if(k==='paper')m+=e.hits||2;else if(k==='steel')m+=1}return m}
 function calc(st,s,pf){
- const maj=pf==='Major';let A=0,C=0,Dd=0,Ms=0,NS=0,SHt=0,SM=0;
+ const maj=pf==='Major';let A=0,C=0,Dd=0,Ms=0,NS=0,SHt=0,SM=0,FE=0;
  for(const e of st.els){const k=T[e.t].k,v=s[e.id];
-  if(k==='paper'){const h=e.hits||2;for(let i=0;i<h;i++){const z=v?.[i];if(z==='A')A++;else if(z==='C')C++;else if(z==='D')Dd++;else Ms++}}
+  if(k==='paper'){const h=e.hits||2;if(s['fte_'+e.id]){Ms+=h;FE++}else{for(let i=0;i<h;i++){const z=v?.[i];if(z==='A')A++;else if(z==='C')C++;else if(z==='D')Dd++;else Ms++}}}
   else if(k==='ns')NS+=v||0;
   else if(k==='steel'){if(v===false)SM++;else SHt++}}
  const PE=s._pe||0;
- const raw=A*5+C*(maj?4:3)+Dd*(maj?2:1)+SHt*5-10*(Ms+SM+NS+PE);
- return{A,C,D:Dd,M:Ms+SM,NS,PE,SH:SHt,raw,pts:Math.max(0,raw)};
+ const raw=A*5+C*(maj?4:3)+Dd*(maj?2:1)+SHt*5-10*(Ms+SM+NS+PE+FE);
+ return{A,C,D:Dd,M:Ms+SM,NS,PE,FE,SH:SHt,raw,pts:Math.max(0,raw)};
 }
 const curTime=()=>{const m=parseFloat(String(manualT).replace(',','.'));if(m>0)return m;const l=live.shots.at(-1);return l?l/1000:0};
 
@@ -451,6 +451,7 @@ function scoreHelp(){
     <tr><td>${ic('ns')}<b>No-shoot</b> · no hay que dispararle</td><td class="n"><b>−10</b> c/u (máx. 2)</td></tr>
     <tr><td>${ic('popper')}<b>Metal</b> · popper/plato/placa</td><td class="n"><b>5</b> si cae · parado/errado = Miss</td></tr>
     <tr><td><b>Procedural (PE)</b></td><td class="n"><b>−10</b> c/u</td></tr>
+    <tr><td><b>No encarado</b> · blanco sin disparar</td><td class="n">2 miss <b>+</b> 1 proc. (−10)</td></tr>
    </tbody></table>
    <p class="muted">Hit factor = puntos ÷ tiempo. Cada papel pide 2 impactos; los que no marcás cuentan como Miss. Los puntos de la stage salen de comparar tu hit factor con el mejor.</p>
   </div>
@@ -500,12 +501,12 @@ function vScore(){
  if(!sc_.length){p.innerHTML='<p class="muted">Esta stage no tiene blancos. Dibujalos en la pestaña Stage.</p>';return}
  const pf=sh?.pf||'Minor',c=calc(st,sc,pf),t=curTime(),hf=t>0?c.pts/t:0,noTime=!(t>0);
  const rows=sc_.map(e=>{const k=T[e.t].k,v=sc[e.id];let ctl='';
-  if(k==='paper'){ctl=`<div class="hits">${Array.from({length:e.hits||2},(_,i)=>`<div class="hit">${['A','C','D','M'].map(z=>`<button class="${v?.[i]===z?'on':''}${z==='M'?' m':''}" data-act="hit" data-e="${esc(e.id)}" data-i="${i}" data-z="${z}" aria-label="Impacto ${i+1} ${z}">${z}</button>`).join('')}</div>`).join('')}</div>`}
+  if(k==='paper'){const fte=!!sc['fte_'+e.id];ctl=`<div class="hits"${fte?' style="opacity:.35;pointer-events:none"':''}>${Array.from({length:e.hits||2},(_,i)=>`<div class="hit">${['A','C','D','M'].map(z=>`<button class="${v?.[i]===z?'on':''}${z==='M'?' m':''}" data-act="hit" data-e="${esc(e.id)}" data-i="${i}" data-z="${z}" aria-label="Impacto ${i+1} ${z}">${z}</button>`).join('')}</div>`).join('')}</div><button class="sm${fte?' on m':''}" data-act="fte" data-e="${esc(e.id)}" title="No se le disparó: cuenta los impactos como miss + 1 procedural">${fte?'Sin encarar ✓':'No encarado'}</button>`}
   else if(k==='ns'){ctl=`<div class="cnt"><button class="sm" data-act="ns" data-e="${esc(e.id)}" data-d="-1">−</button><b>${v||0}</b><button class="sm" data-act="ns" data-e="${esc(e.id)}" data-d="1">+</button><span class="muted">impactos en no-shoot (máx. 2)</span></div>`}
   else{ctl=`<div class="hit"><button class="${v!==false?'on':''}" data-act="steel" data-e="${esc(e.id)}" data-v="1">Cayó</button><button class="${v===false?'on m':''}" data-act="steel" data-e="${esc(e.id)}" data-v="0">Miss</button></div>`}
   return`<div class="srow" id="row-${esc(e.id)}"><div class="tg">${esc(e.label||'—')}<small>${esc(e.t==='steel'&&e.name?e.name:T[e.t].n)}</small></div>${ctl}</div>`}).join('');
  p.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Puntuación</h3><span class="muted">${(()=>{const ids=(M()?.shooterIds||[]).filter(SH),i=ids.indexOf(S.shooterId);return sh?`Turno ${i+1} de ${ids.length} · ${esc(sh.name)} · ${esc(sh.pf)}`:'Sin tirador'})()}</span></div>
- <div class="tot"><div>Tiempo<b>${f2(t)}</b></div><div>Puntos<b>${c.pts}</b></div><div class="hf">Hit factor<b>${hf.toFixed(4)}</b></div><div>A / C / D<b>${c.A}/${c.C}/${c.D}</b></div><div>Metal<b>${c.SH}</b></div><div>Miss / NS<b>${c.M}/${c.NS}</b></div></div>
+ <div class="tot"><div>Tiempo<b>${f2(t)}</b></div><div>Puntos<b>${c.pts}</b></div><div class="hf">Hit factor<b>${hf.toFixed(4)}</b></div><div>A / C / D<b>${c.A}/${c.C}/${c.D}</b></div><div>Metal<b>${c.SH}</b></div><div>Miss / NS / S.e.<b>${c.M}/${c.NS}/${c.FE}</b></div></div>
  ${noTime?`<div class="notime">⏱ Falta el tiempo — iniciá la pasada con el timer o cargá el tiempo a mano para poder marcar los tantos.</div>`:''}
  <div class="scbody${noTime?' off':''}">
  ${rows}
@@ -551,7 +552,7 @@ function resultText(m,sid){
  if(o)L.push(`${prac?'General práctica':'General '+sd}: *${o.pos}º de ${R.ov.length}* · ${o.pts.toFixed(4)} pts · ${o.pct.toFixed(2)}%`);
  if(!prac&&cat!=='Overall'){const Rc=results(m,div,cat),oc=Rc.ov.find(x=>x.sid===sid);if(oc)L.push(`Categoría ${cat}: *${oc.pos}º de ${Rc.ov.length}* · ${oc.pct.toFixed(2)}%`)}
  for(const{st,rows}of R.stages){const x=rows.find(y=>y.r.shooterId===sid);if(!x)continue;const t=x.r.tot;
-  L.push('',`*${st.name}*`,`Tiempo ${f2(x.r.time)} s · ${x.r.points} pts · HF ${x.r.hf.toFixed(4)}`,`Puesto ${x.pos}º de ${rows.length} · ${x.sp.toFixed(4)} pts de stage · ${x.pct.toFixed(2)}%`,`A ${t.A} · C ${t.C} · D ${t.D} · Metal ${t.SH} · Miss ${t.M} · NS ${t.NS} · PE ${t.PE}`);
+  L.push('',`*${st.name}*`,`Tiempo ${f2(x.r.time)} s · ${x.r.points} pts · HF ${x.r.hf.toFixed(4)}`,`Puesto ${x.pos}º de ${rows.length} · ${x.sp.toFixed(4)} pts de stage · ${x.pct.toFixed(2)}%`,`A ${t.A} · C ${t.C} · D ${t.D} · Metal ${t.SH} · Miss ${t.M} · NS ${t.NS} · PE ${t.PE}${t.FE?` · Sin encarar ${t.FE}`:''}`);
   if(x.r.shots?.length>1)L.push('Splits: '+x.r.shots.map((v,i)=>i?f2((v-x.r.shots[i-1])/1000):f2(v/1000)).join(' / '));
   if(x.r.obs)L.push('Obs.: '+x.r.obs)}
  if(m.notes)L.push('','Observaciones del match: '+m.notes);
@@ -575,7 +576,7 @@ function vHistory(){
  <label class="sm" style="display:inline-flex"><span class="muted" style="align-self:center">Importar</span><input type="file" accept=".json,application/json" data-ch="impJson" style="max-width:190px;padding-top:8px"></label></div></div>
  <p class="muted">${rs.length} pasadas guardadas.</p>
  <div class="list">${rs.map(r=>`<details class="card"><summary><span class="row" style="justify-content:space-between;display:inline-flex;width:calc(100% - 24px)"><span><b>${esc(r.shooterName)}</b> · ${esc(r.matchName)} / ${esc(r.stageName)}</span><span>${fmtDT(r.createdAt)} · <b>${f2(r.time)} s</b> · HF <b>${r.hf.toFixed(4)}</b></span></span></summary>
-  <p>${r.points} puntos · A ${r.tot.A} · C ${r.tot.C} · D ${r.tot.D} · Metal ${r.tot.SH} · Miss ${r.tot.M} · NS ${r.tot.NS} · PE ${r.tot.PE} · ${esc(r.pf)} · ${({timer:'timer',manual:'tiempo manual',sim:'simulación'})[r.src]||''}</p>
+  <p>${r.points} puntos · A ${r.tot.A} · C ${r.tot.C} · D ${r.tot.D} · Metal ${r.tot.SH} · Miss ${r.tot.M} · NS ${r.tot.NS} · PE ${r.tot.PE}${r.tot.FE?` · Sin encarar ${r.tot.FE}`:''} · ${esc(r.pf)} · ${({timer:'timer',manual:'tiempo manual',sim:'simulación'})[r.src]||''}</p>
   ${r.obs?`<p><b>Obs.:</b> ${esc(r.obs)}</p>`:''}
   <p class="geo">Ubicación: ${geoLink(r.geo)}</p>
   ${r.shots?.length?`<p class="muted">Disparos: ${r.shots.map((t,i)=>f2(t/1000)+(i?` (+${f2((t-r.shots[i-1])/1000)})`:'')).join(' · ')}</p>`:''}
@@ -656,6 +657,7 @@ const ACT={
  dupEl:()=>{const st=ST(),e=st.els.find(x=>x.id===S.sel),c={...e,id:uid(),x:Math.min(st.w,e.x+1),label:e.label?nextLabel(st,e.t):''};st.els.push(c);S.sel=c.id;saveMatch();redrawMap();vProps()},
  delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
  hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;vScore();redrawScoreMap()},
+ fte:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc['fte_'+e]=!sc['fte_'+e];if(sc['fte_'+e])sc[e]=[];vScore()},
  ns:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc[e]=Math.min(2,Math.max(0,(sc[e]||0)+ +b.dataset.d));vScore()},
  steel:b=>{if(!(curTime()>0))return;sc[b.dataset.e]=b.dataset.v==='1';vScore()},
  pe:b=>{if(!(curTime()>0))return;sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);vScore()},
