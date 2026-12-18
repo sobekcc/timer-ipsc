@@ -5,11 +5,11 @@ App de práctica IPSC para tablet Android que se conecta por Bluetooth al shot t
 ## Qué hace
 
 - **Tirar**: recibe los disparos del timer en vivo (tiempos y splits). Para cada pasada puntuás A/C/D/M por impacto, no-shoots, metales (cayó/miss) y procedurales. Calcula puntos y hit factor según Major o Minor.
-- **Stage**: editor para dibujar la stage con blancos de papel, mini papel, no-shoots, poppers, mini poppers, platos, metales colgantes, metal personalizado, mamparas, tachas/hard cover, línea de falta, posición de inicio y barriles.
-- **Matches**: crear y editar matches (nombre, fecha, lugar y ubicación GPS), stages y participantes.
-- **Tiradores**: lista con división y factor de potencia.
-- **Resultados**: hit factor, puntos de stage y porcentajes por stage y en la general, con filtro por división.
-- **Historial**: todas las pasadas con fecha, hora y ubicación GPS. Exporta CSV y copia de seguridad JSON; también importa.
+- **Stage**: editor para dibujar la stage con blancos de papel, mini papel, no-shoots, poppers grandes y chicos, platos y placas de caer, metales colgantes, metal personalizado, mamparas, tachas/hard cover, línea de falta, posición de inicio y barriles.
+- **Matches**: crear y editar matches (nombre, fecha, lugar, ubicación GPS y observaciones), stages y participantes con **orden de tiro** configurable (subir, bajar o sortear).
+- **Tiradores**: lista con división, factor de potencia, WhatsApp y mail.
+- **Resultados**: hit factor, puntos de stage y porcentajes por stage y en la general, con filtro por división. Botón **Enviar resultado** para mandarle a cada tirador su resultado por WhatsApp, por mail o por otra app.
+- **Historial**: todas las pasadas con fecha, hora, ubicación GPS y observaciones. Exporta CSV y copia de seguridad JSON; también importa.
 
 Funciona **sin internet** una vez instalada: los datos quedan guardados en la tablet.
 
