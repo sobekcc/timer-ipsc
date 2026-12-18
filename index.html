@@ -220,23 +220,19 @@ const T={
  barrel:{n:'Barril',k:'',p:''}
 };
 const GROUPS=[['Papel',['paper','mini','ns']],['Metales',['popper','minipop','plate','rplate','swinger','steel']],['Escenario',['wall','hc','fault','start','barrel']]];
-// Blanco de papel IPSC (silueta real con cabeza y zonas A/C/D)
-const PAPER='<g stroke="#5e4729" stroke-width=".026" stroke-linejoin="round">'
-+'<rect x="-.13" y="-.52" width=".26" height=".24" rx=".05" fill="#c9a46a"/>'
-+'<rect x="-.055" y="-.46" width=".11" height=".12" rx=".025" fill="#a9803f"/>'
-+'<path d="M-.3-.22 L-.22-.34 H.22 L.3-.22 V.4 Q.3.48 .22.48 H-.22 Q-.3.48 -.3.4 Z" fill="#c9a46a"/>'
-+'<path d="M-.205-.185 L-.15-.275 H.15 L.205-.185 V.33 Q.205.385 .15.385 H-.15 Q-.205.385 -.205.33 Z" fill="#bd9358"/>'
-+'<rect x="-.105" y="-.12" width=".21" height=".42" rx=".03" fill="#a9803f"/>'
+// Blanco IPSC oficial: octógono 450x570 mm, zonas A (150x325, arriba-centro), C (300x450), D (resto). Sin cabeza.
+const OCTA='-.1,-.38 .1,-.38 .3,-.127 .3,.127 .1,.38 -.1,.38 -.3,.127 -.3,-.127';
+const PAPER='<g stroke="#5e4729" stroke-width=".025" stroke-linejoin="round">'
++`<polygon points="${OCTA}" fill="#c9a46a"/>`
++'<polygon points="-.067,-.38 .067,-.38 .2,-.127 .2,.07 .067,.22 -.067,.22 -.2,.07 -.2,-.127" fill="#bd9358"/>'
++'<rect x="-.1" y="-.34" width=".2" height=".427" rx=".02" fill="#a9803f"/>'
 +'</g>';
 const POP='<path d="M-.2.5h.4v-.06h-.06l-.07-.52a.2.2 0 1 0-.14 0l-.07.52h-.06z" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>';
 const ICON={
  paper:()=>PAPER,
  mini:()=>'<g transform="scale(.62)">'+PAPER+'</g>',
- ns:()=>'<g stroke="#c62828" stroke-width=".03" stroke-linejoin="round">'
-+'<rect x="-.13" y="-.52" width=".26" height=".24" rx=".05" fill="#fff"/>'
-+'<path d="M-.3-.22 L-.22-.34 H.22 L.3-.22 V.4 Q.3.48 .22.48 H-.22 Q-.3.48 -.3.4 Z" fill="#fff"/>'
-+'</g>'
-+'<path d="M-.2-.26 L.2.42 M.2-.26 L-.2.42" stroke="#c62828" stroke-width=".06"/>',
+ ns:()=>`<polygon points="${OCTA}" fill="#fff" stroke="#c62828" stroke-width=".03" stroke-linejoin="round"/>`
++'<path d="M-.22-.26 L.22.28 M.22-.26 L-.22.28" stroke="#c62828" stroke-width=".06"/>',
  popper:()=>POP,
  minipop:()=>'<g transform="scale(.62) translate(0 .3)">'+POP+'</g>',
  plate:()=>'<path d="M0 .2v.3" stroke="#46515a" stroke-width=".06"/><circle r=".27" fill="#c4ccd2" stroke="#46515a" stroke-width=".035"/>',
@@ -430,11 +426,11 @@ function redrawMap(){const st=ST(),svg=$('#map');if(svg&&st)svg.innerHTML=drawIn
 
 /* ---------- ayuda gráfica de puntuación ---------- */
 function scoreHelp(){
- const diag=`<svg viewBox="-.42 -.64 .84 1.24" style="width:118px;height:auto;flex:none">${PAPER}`
+ const diag=`<svg viewBox="-.4 -.48 .8 .96" style="width:120px;height:auto;flex:none">${PAPER}`
  +`<g font-family="Barlow Condensed,sans-serif" font-weight="800" text-anchor="middle">`
- +`<text x="0" y=".12" font-size=".17" fill="#fff">A</text>`
- +`<text x="-.155" y=".05" font-size=".12" fill="#3c2e18">C</text>`
- +`<text x="-.258" y=".33" font-size=".12" fill="#3c2e18">D</text>`
+ +`<text x="0" y="-.04" font-size=".16" fill="#fff">A</text>`
+ +`<text x="-.14" y=".15" font-size=".11" fill="#3c2e18">C</text>`
+ +`<text x="-.255" y=".02" font-size=".11" fill="#3c2e18">D</text>`
  +`</g></svg>`;
  const ic=t=>`<svg class="ic" viewBox="-.6 -.6 1.2 1.2">${ICON[t]({})}</svg>`;
  return `<details class="card" style="margin-top:12px"><summary>¿Cómo se puntúa? (Alfa, Charly, Delta…)</summary>
