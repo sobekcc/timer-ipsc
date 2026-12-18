@@ -158,9 +158,9 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const fmtDT=iso=>{try{return new Date(iso).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}catch(e){return iso}};
 const f2=n=>(+n||0).toFixed(2);
-const DIVS=['Open','Standard','Classic','Production','Production Optics','Optics','Revolver','PCC'];
+const DIVS=['Open','Standard','Classic','Production','Production Optics','Revolver','Optics'];
 const MINOR_ONLY=new Set(['Production','Production Optics','Optics']);
-const CATS=[['Overall','General (Overall)'],['Lady','Lady (dama)'],['Lady Senior','Lady Senior (dama +50)'],['Super Junior','Super Junior (menor de 16)'],['Junior','Junior (menor de 21)'],['Senior','Senior (+50)'],['Super Senior','Super Senior (+60)'],['Grand Senior','Grand Senior (+70)']];
+const CATS=[['Overall','General (Overall)'],['Lady','Lady (dama)'],['Grand Junior','Grand Junior (menor de 14)'],['Lady Grand Junior','Lady Grand Junior (dama menor de 14)'],['Super Junior','Super Junior (menor de 18)'],['Lady Super Junior','Lady Super Junior (dama menor de 18)'],['Junior','Junior (menor de 21)'],['Lady Junior','Lady Junior (dama menor de 21)'],['Senior','Senior (+50)'],['Lady Senior','Lady Senior (dama +50)'],['Super Senior','Super Senior (+60)'],['Grand Senior','Grand Senior (+70)']];
 const catOf=s=>s?.cat||'Overall';
 const pfOpts=(div,pf)=>MINOR_ONLY.has(div)?opts([['Minor','Minor']],'Minor'):opts([['Minor','Minor'],['Major','Major']],pf);
 
@@ -347,7 +347,7 @@ function vProps(){
  p.innerHTML=`<h3 style="margin-top:0">${esc(e.t==='steel'&&e.name?e.name:t.n)}</h3>
  <div style="display:grid;gap:10px">
  ${t.p||e.label?`<label>Etiqueta<input data-ch="elF" data-f="label" value="${esc(e.label)}"></label>`:''}
- ${e.t==='steel'?`<label>Nombre del metal<input data-ch="elF" data-f="name" value="${esc(e.name||'')}" placeholder="Ej.: Bruselas"></label>`:''}
+ ${e.t==='steel'?`<label>Nombre del metal<input data-ch="elF" data-f="name" value="${esc(e.name||'')}" placeholder="Ej.: popper, plato, placa"></label>`:''}
  ${t.k==='paper'?`<label>Impactos requeridos<select data-ch="elF" data-f="hits">${opts([1,2,3,4].map(n=>[String(n),String(n)]),String(e.hits||2))}</select></label>`:''}
  ${t.len?`<label>Largo (m)<input type="number" step="0.1" min="0.3" max="20" data-ch="elF" data-f="len" value="${e.len}"></label>`:''}
  <label>Giro: <span id="rotv">${e.r||0}°</span><input type="range" min="0" max="345" step="15" value="${e.r||0}" data-ch="elF" data-f="r" style="padding:0"></label>

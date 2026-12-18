@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin internet una vez instalada.
-const CACHE = 'timer-ipsc-v3';
+const CACHE = 'timer-ipsc-v4';
 const FILES = ['./', 'index.html', 'fonts.css', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2',
