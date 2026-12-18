@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Timer IPSC</title>
+<title>Timer IPSC · Tiro Federal de Campana</title>
 <meta name="claude:search" content="App de práctica de tiro IPSC que se conecta por Bluetooth a un shot timer Special Pie M1A2+. Permite dibujar stages con blancos de papel, no-shoots, metales, mamparas y tachas, cargar tiradores, puntuar cada pasada con factor de potencia y ver hit factor y resultados. Guarda historial con fecha, hora y ubicación GPS.">
 <meta name="theme-color" content="#1d2327">
 <link rel="manifest" href="manifest.json">
@@ -38,7 +38,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 
 <style>
 header{background:var(--band);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-header h1{font-size:34px;font-weight:800;margin-right:auto}
+header h1{font-size:34px;font-weight:800;margin-right:auto;line-height:1}
+header h1 .club{display:block;font-size:13px;font-weight:600;letter-spacing:.5px;color:var(--acc);text-transform:uppercase;margin-top:2px}
 header h1 span{color:var(--acc)}
 header select{background:#2a3238;border-color:#3b454c;color:#fff;max-width:260px}
 .pill{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
@@ -51,7 +52,7 @@ nav button{flex:none;background:none;border:0;border-radius:0;color:#c3cad0;bord
 nav button.on{color:#fff;border-bottom-color:var(--acc)}
 </style>
 <header>
-  <h1>Timer <span>IPSC</span></h1>
+  <h1>Timer <span>IPSC</span> <small class="club">Tiro Federal de Campana</small></h1>
   <select id="hdrMatch" aria-label="Match activo" data-ch="hdrMatch"></select>
   <span class="pill"><span id="btDot" class="dot"></span><span id="btTxt">Timer desconectado</span></span>
   <button id="btBtn" class="pri" data-act="btConnect">Conectar timer</button>
@@ -128,6 +129,8 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 #dlg.on,#catDlg.on{display:grid}
 #dlg>div,#catDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
 #catDlg label{display:block}#catDlg select,#catDlg input{width:100%}
+.scbody.off{opacity:.4;pointer-events:none;filter:grayscale(.4)}
+.notime{color:var(--acc);font-weight:700;margin:6px 0 10px;display:flex;gap:6px;align-items:center}
 #dlg p{margin:0 0 16px;font-size:17px}
 .geo{font-size:14px}
 .geo a{color:var(--acc2);font-weight:600}
@@ -229,6 +232,12 @@ const iconSvg=t=>`<svg viewBox="-.6 -.6 1.2 1.2" aria-hidden="true">${ICON[t]({l
 
 /* ---------- datos y almacenamiento ---------- */
 let D={shooters:[],matches:[],runs:[]};
+/* ---------- auto-guardado a un archivo (File System Access: PC/Android con Chrome) ---------- */
+let autoHandle=null,autoTimer=null;
+const autoSupported=()=>'showSaveFilePicker' in window;
+const autoSnapshot=()=>JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),shooters:D.shooters,matches:D.matches,runs:D.runs},null,1);
+async function autoSave(){if(!autoHandle)return;try{const w=await autoHandle.createWritable();await w.write(autoSnapshot());await w.close()}catch(e){autoHandle=null;toast('Se desvinculó el archivo de auto-guardado')}}
+function autoSaveSoon(){if(!autoHandle)return;clearTimeout(autoTimer);autoTimer=setTimeout(autoSave,800)}
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
 let sc={};
@@ -239,8 +248,8 @@ const Store={db:null,
  key:c=>'timeripsc_'+c,
  async init(){if(!window.claude?.use)return;try{const db=await Promise.race([window.claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))]);if(db)this.db=db}catch(e){}},
  async load(c){if(this.db){const s=await this.db.collection(c).get();return s.docs.map(d=>JSON.parse(JSON.stringify(d.data())))}try{return JSON.parse(localStorage.getItem(this.key(c))||'[]')}catch(e){return[]}},
- async put(c,o){try{if(this.db)await this.db.doc(c+'/'+o.id).set(JSON.parse(JSON.stringify(o)));else this.local(c)}catch(e){toast('No se pudo guardar')}},
- async del(c,id){try{if(this.db)await this.db.doc(c+'/'+id).delete();else this.local(c)}catch(e){toast('No se pudo borrar')}},
+ async put(c,o){try{if(this.db)await this.db.doc(c+'/'+o.id).set(JSON.parse(JSON.stringify(o)));else this.local(c)}catch(e){toast('No se pudo guardar')}autoSaveSoon()},
+ async del(c,id){try{if(this.db)await this.db.doc(c+'/'+id).delete();else this.local(c)}catch(e){toast('No se pudo borrar')}autoSaveSoon()},
  local(c){try{localStorage.setItem(this.key(c),JSON.stringify(D[c]))}catch(e){toast('Sin espacio para guardar')}}
 };
 
@@ -436,7 +445,7 @@ function vScore(){
  if(!st){p.innerHTML='<p class="muted">Sin stage.</p>';return}
  const sc_=st.els.filter(e=>T[e.t].k);
  if(!sc_.length){p.innerHTML='<p class="muted">Esta stage no tiene blancos. Dibujalos en la pestaña Stage.</p>';return}
- const pf=sh?.pf||'Minor',c=calc(st,sc,pf),t=curTime(),hf=t>0?c.pts/t:0;
+ const pf=sh?.pf||'Minor',c=calc(st,sc,pf),t=curTime(),hf=t>0?c.pts/t:0,noTime=!(t>0);
  const rows=sc_.map(e=>{const k=T[e.t].k,v=sc[e.id];let ctl='';
   if(k==='paper'){ctl=`<div class="hits">${Array.from({length:e.hits||2},(_,i)=>`<div class="hit">${['A','C','D','M'].map(z=>`<button class="${v?.[i]===z?'on':''}${z==='M'?' m':''}" data-act="hit" data-e="${esc(e.id)}" data-i="${i}" data-z="${z}" aria-label="Impacto ${i+1} ${z}">${z}</button>`).join('')}</div>`).join('')}</div>`}
   else if(k==='ns'){ctl=`<div class="cnt"><button class="sm" data-act="ns" data-e="${esc(e.id)}" data-d="-1">−</button><b>${v||0}</b><button class="sm" data-act="ns" data-e="${esc(e.id)}" data-d="1">+</button><span class="muted">impactos en no-shoot</span></div>`}
@@ -444,8 +453,11 @@ function vScore(){
   return`<div class="srow" id="row-${esc(e.id)}"><div class="tg">${esc(e.label||'—')}<small>${esc(e.t==='steel'&&e.name?e.name:T[e.t].n)}</small></div>${ctl}</div>`}).join('');
  p.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Puntuación</h3><span class="muted">${(()=>{const ids=(M()?.shooterIds||[]).filter(SH),i=ids.indexOf(S.shooterId);return sh?`Turno ${i+1} de ${ids.length} · ${esc(sh.name)} · ${esc(sh.pf)}`:'Sin tirador'})()}</span></div>
  <div class="tot"><div>Tiempo<b>${f2(t)}</b></div><div>Puntos<b>${c.pts}</b></div><div class="hf">Hit factor<b>${hf.toFixed(4)}</b></div><div>A / C / D<b>${c.A}/${c.C}/${c.D}</b></div><div>Metal<b>${c.SH}</b></div><div>Miss / NS<b>${c.M}/${c.NS}</b></div></div>
+ ${noTime?`<div class="notime">⏱ Falta el tiempo — iniciá la pasada con el timer o cargá el tiempo a mano para poder marcar los tantos.</div>`:''}
+ <div class="scbody${noTime?' off':''}">
  ${rows}
  <div class="srow"><div class="tg">PE<small>Procedurales</small></div><div class="cnt"><button class="sm" data-act="pe" data-d="-1">−</button><b>${sc._pe||0}</b><button class="sm" data-act="pe" data-d="1">+</button><span class="muted">−10 c/u</span></div></div>
+ </div>
  <p class="muted">Los impactos sin marcar cuentan como miss. Puntos máximos de la stage: ${stageMax(st)}.</p>`;
 }
 
@@ -506,7 +518,7 @@ function vHistory(){
  const rs=D.runs.filter(r=>!S.hShooter||r.shooterId===S.hShooter).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Historial</h2>
  <div class="row"><label>Tirador<select data-ch="hShooter">${opts([['','Todos'],...D.shooters.map(s=>[s.id,s.name])],S.hShooter)}</select></label>
- <button class="sm" data-act="expJson">Copia de seguridad</button><button class="sm" data-act="expCsv">Exportar CSV</button>
+ <button class="sm" data-act="expJson">Copia de seguridad</button>${autoSupported()?`<button class="sm${autoHandle?' pri':''}" data-act="autoFile">${autoHandle?'⟳ Auto-guardado: ON':'Auto-guardar a archivo'}</button>`:''}<button class="sm" data-act="expCsv">Exportar CSV</button>
  <label class="sm" style="display:inline-flex"><span class="muted" style="align-self:center">Importar</span><input type="file" accept=".json,application/json" data-ch="impJson" style="max-width:190px;padding-top:8px"></label></div></div>
  <p class="muted">${rs.length} pasadas guardadas.</p>
  <div class="list">${rs.map(r=>`<details class="card"><summary><span class="row" style="justify-content:space-between;display:inline-flex;width:calc(100% - 24px)"><span><b>${esc(r.shooterName)}</b> · ${esc(r.matchName)} / ${esc(r.stageName)}</span><span>${fmtDT(r.createdAt)} · <b>${f2(r.time)} s</b> · HF <b>${r.hf.toFixed(4)}</b></span></span></summary>
@@ -590,10 +602,10 @@ const ACT={
  rot:b=>{const e=ST().els.find(x=>x.id===S.sel);e.r=((e.r||0)+ +b.dataset.d+360)%360;saveMatch();redrawMap();vProps()},
  dupEl:()=>{const st=ST(),e=st.els.find(x=>x.id===S.sel),c={...e,id:uid(),x:Math.min(st.w,e.x+1),label:e.label?nextLabel(st,e.t):''};st.els.push(c);S.sel=c.id;saveMatch();redrawMap();vProps()},
  delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
- hit:b=>{const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;vScore();redrawScoreMap()},
- ns:b=>{const e=b.dataset.e;sc[e]=Math.max(0,(sc[e]||0)+ +b.dataset.d);vScore()},
- steel:b=>{sc[b.dataset.e]=b.dataset.v==='1';vScore()},
- pe:b=>{sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);vScore()},
+ hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;vScore();redrawScoreMap()},
+ ns:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc[e]=Math.max(0,(sc[e]||0)+ +b.dataset.d);vScore()},
+ steel:b=>{if(!(curTime()>0))return;sc[b.dataset.e]=b.dataset.v==='1';vScore()},
+ pe:b=>{if(!(curTime()>0))return;sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);vScore()},
  sim:simulate,
  share:b=>openShare(b.dataset.id),
  shareClose:()=>$('#shr').classList.remove('on'),
@@ -617,6 +629,10 @@ const ACT={
  },
  delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
  expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
+ autoFile:async()=>{if(autoHandle){autoHandle=null;toast('Auto-guardado desactivado');render();return}
+  if(!autoSupported()){toast('Este navegador no permite auto-guardar a archivo (sí en PC o Android con Chrome)');return}
+  try{autoHandle=await window.showSaveFilePicker({suggestedName:'timer-ipsc.json',types:[{description:'Copia de seguridad JSON',accept:{'application/json':['.json']}}]});await autoSave();toast('Auto-guardado activado: se escribe solo en el archivo');render()}
+  catch(e){if(e.name!=='AbortError')toast('No se pudo activar el auto-guardado')}},
  expCsv:()=>{const h=['fecha_hora','match','stage','tirador','division','factor','categoria','tiempo','puntos','hf','A','C','D','metal','miss','ns','pe','lat','lng','origen','disparos','observaciones'];
   const rows=D.runs.map(r=>[fmtDT(r.createdAt),r.matchName,r.stageName,r.shooterName,r.div,r.pf,r.cat||'Overall',r.time,r.points,r.hf,r.tot.A,r.tot.C,r.tot.D,r.tot.SH,r.tot.M,r.tot.NS,r.tot.PE,r.geo?.lat??'',r.geo?.lng??'',r.src,(r.shots||[]).map(t=>f2(t/1000)).join(' '),r.obs||'']);
   offerFile('timer-ipsc-'+today()+'.csv','\ufeff'+[h,...rows].map(x=>x.map(csvq).join(',')).join('\n'),'text/csv')},
