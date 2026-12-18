@@ -7,7 +7,7 @@ App de práctica IPSC para tablet Android que se conecta por Bluetooth al shot t
 - **Tirar**: recibe los disparos del timer en vivo (tiempos y splits). Para cada pasada puntuás A/C/D/M por impacto, no-shoots, metales (cayó/miss) y procedurales. Calcula puntos y hit factor según Major o Minor.
 - **Stage**: editor para dibujar la stage con blancos de papel, mini papel, no-shoots, poppers grandes y chicos, platos y placas de caer, metales colgantes, metal personalizado, mamparas, tachas/hard cover, línea de falta, posición de inicio y barriles.
 - **Matches**: crear y editar matches (nombre, fecha, lugar, ubicación GPS y observaciones), stages y participantes con **orden de tiro** configurable (subir, bajar o sortear).
-- **Tiradores**: lista con división, factor de potencia, categoría, WhatsApp y mail.
+- **Tiradores**: lista con división, factor de potencia, categoría, WhatsApp y mail. Botón **¿Qué categoría?** que la calcula sola a partir del sexo y la fecha de nacimiento (reglamento IPSC 2026).
 - **Clasificación** (se elige en cada match): *Práctica* (todos juntos) o *Por división y categoría* según el reglamento IPSC.
 - **Resultados**: hit factor, puntos de stage y porcentajes por stage y en la general, con filtro por división. Botón **Enviar resultado** para mandarle a cada tirador su resultado por WhatsApp, por mail o por otra app.
 - **Historial**: todas las pasadas con fecha, hora, ubicación GPS y observaciones. Exporta CSV y copia de seguridad JSON; también importa.
@@ -20,6 +20,8 @@ Funciona **sin internet** una vez instalada: los datos quedan guardados en la ta
 2. En la tablet, abrí la dirección con **Chrome** (Samsung Internet no tiene Web Bluetooth).
 3. Menú ⋮ → **Instalar app** (o *Agregar a pantalla principal*).
 4. Activá **Bluetooth** y **Ubicación**. Cuando la app lo pida, permití *Dispositivos cercanos* y *Ubicación*.
+
+> **Android vs iPhone:** para conectar el timer por Bluetooth el equipo tiene que ser **Android con Chrome**. En **iPhone/iPad**, Safari y Chrome **no tienen Web Bluetooth**, así que el timer no conecta: ahí se usa como visor/anotador (cargando el tiempo a mano) o con el navegador **Bluefy** (que sí trae Web Bluetooth en iOS). Dibujar stages, puntuar, GPS, historial, instalar como app y funcionar sin internet andan igual en iPhone.
 
 ## Usar el timer
 

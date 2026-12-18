@@ -124,9 +124,10 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 <style>
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
 #toast.on{opacity:1}
-#dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
-#dlg.on{display:grid}
-#dlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
+#dlg,#catDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
+#dlg.on,#catDlg.on{display:grid}
+#dlg>div,#catDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
+#catDlg label{display:block}#catDlg select,#catDlg input{width:100%}
 #dlg p{margin:0 0 16px;font-size:17px}
 .geo{font-size:14px}
 .geo a{color:var(--acc2);font-weight:600}
@@ -148,6 +149,14 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 <div class="shb"><a id="shrWa" target="_blank" rel="noopener" style="background:#1f9d55">WhatsApp<small id="shrWaNote"></small></a><a id="shrMail" target="_blank" rel="noopener" style="background:#2f6fb0">Mail<small id="shrMailNote"></small></a></div>
 <div class="row" style="margin-top:10px"><button id="shrNative" data-act="shareNative">Compartir con otra app…</button><button data-act="shareCopy">Copiar texto</button><button class="ghost" data-act="shareClose">Cerrar</button></div></div></div>
 <div id="dlg"><div><p id="dlgMsg"></p><div class="row"><button class="pri" id="dlgOk">Sí, borrar</button><button id="dlgNo">Cancelar</button></div></div></div>
+<div id="catDlg"><div><p style="margin:0 0 14px;font-weight:700;font-size:17px">¿Qué categoría?</p>
+ <div style="display:grid;gap:12px">
+  <label>Sexo<select id="chSex"><option value="M">Varón</option><option value="F">Dama (mujer)</option></select></label>
+  <label>Fecha de nacimiento<input type="date" id="chDob"></label>
+  <label>Fecha del match<input type="date" id="chMatch"></label>
+  <p id="chOut" class="muted" style="margin:2px 0 0">Completá los datos y te sugiero la categoría.</p>
+ </div>
+ <div class="row" style="margin-top:16px"><button class="pri" id="chUse" disabled>Usar esta categoría</button><button id="chCancel">Cancelar</button></div></div></div>
 
 <script>
 {
@@ -162,6 +171,22 @@ const DIVS=['Open','Standard','Classic','Production','Production Optics','Revolv
 const MINOR_ONLY=new Set(['Production','Production Optics','Optics']);
 const CATS=[['Overall','General (Overall)'],['Lady','Lady (dama)'],['Grand Junior','Grand Junior (menor de 14)'],['Lady Grand Junior','Lady Grand Junior (dama menor de 14)'],['Super Junior','Super Junior (menor de 18)'],['Lady Super Junior','Lady Super Junior (dama menor de 18)'],['Junior','Junior (menor de 21)'],['Lady Junior','Lady Junior (dama menor de 21)'],['Senior','Senior (+50)'],['Lady Senior','Lady Senior (dama +50)'],['Super Senior','Super Senior (+60)'],['Grand Senior','Grand Senior (+70)']];
 const catOf=s=>s?.cat||'Overall';
+const catLbl=k=>CATS.find(c=>c[0]===k)?.[1]||k;
+// Sugerencia de categoría IPSC 2026: juniors se cuentan al 31/12 del año del match; seniors por edad al primer día.
+function suggestCat(sex,dob,matchDate){
+ const lady=sex==='F',mY=+matchDate.slice(0,4),bY=+dob.slice(0,4),jrAge=mY-bY;
+ const md=new Date(matchDate+'T00:00'),bd=new Date(dob+'T00:00');
+ let age=md.getFullYear()-bd.getFullYear();const mm=md.getMonth()-bd.getMonth();
+ if(mm<0||(mm===0&&md.getDate()<bd.getDate()))age--;
+ let base='';
+ if(jrAge<=14)base='Grand Junior';else if(jrAge<=18)base='Super Junior';else if(jrAge<=21)base='Junior';
+ else if(age>=70)base='Grand Senior';else if(age>=60)base='Super Senior';else if(age>=50)base='Senior';
+ const LADY={'Grand Junior':'Lady Grand Junior','Super Junior':'Lady Super Junior','Junior':'Lady Junior','Senior':'Lady Senior'};
+ let cat,alt='';
+ if(lady){if(LADY[base])cat=LADY[base];else if(base==='Super Senior'||base==='Grand Senior'){cat='Lady Senior';alt=base;}else cat='Lady';}
+ else cat=base||'Overall';
+ return{cat,alt,age};
+}
 const pfOpts=(div,pf)=>MINOR_ONLY.has(div)?opts([['Minor','Minor']],'Minor'):opts([['Minor','Minor'],['Major','Major']],pf);
 
 /* ---------- elementos de stage ---------- */
@@ -296,6 +321,7 @@ function vShooters(){
   <label style="flex:1 1 160px">División<select id="shDiv" data-ch="shDivNew">${opts(DIVS.map(d=>[d,d]),'Production')}</select></label>
   <label style="flex:1 1 120px">Factor<select id="shPf">${pfOpts('Production','Minor')}</select></label>
   <label style="flex:1 1 200px">Categoría<select id="shCat">${opts(CATS,'Overall')}</select></label>
+  <button type="button" class="sm" data-act="catHelp" style="align-self:end;flex:0 0 auto">¿Qué categoría?</button>
   <label style="flex:1 1 170px">WhatsApp<input id="shTel" type="tel" inputmode="tel" placeholder="11 2345 6789"></label>
   <label style="flex:2 1 200px">Mail<input id="shMail" type="email" placeholder="nombre@mail.com"></label>
   <button class="pri">Agregar</button></form>
@@ -545,6 +571,14 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 /* ---------- acciones ---------- */
 const ACT={
  nav:b=>{S.view=b.dataset.v;render();scrollTo(0,0)},
+ catHelp:()=>{const d=$('#catDlg');$('#chMatch').value=M()?.date||today();$('#chDob').value='';$('#chUse').disabled=true;$('#chOut').textContent='Completá los datos y te sugiero la categoría.';let sug=null;
+  const recalc=()=>{const dob=$('#chDob').value;if(!dob){sug=null;$('#chUse').disabled=true;$('#chOut').textContent='Completá la fecha de nacimiento.';return}
+   sug=suggestCat($('#chSex').value,dob,$('#chMatch').value||today());
+   $('#chOut').textContent=sug.cat==='Overall'?`Edad ${sug.age} al primer día del match: no corresponde categoría especial, queda General (Overall).`:`Categoría sugerida: ${catLbl(sug.cat)}. Edad ${sug.age} al primer día del match.${sug.alt?` También podés declarar ${catLbl(sug.alt)}.`:''}`;
+   $('#chUse').disabled=false};
+  $('#chSex').onchange=$('#chDob').onchange=$('#chMatch').onchange=recalc;
+  $('#chUse').onclick=()=>{if(sug)$('#shCat').value=sug.cat;d.classList.remove('on')};
+  $('#chCancel').onclick=()=>d.classList.remove('on');d.classList.add('on')},
  btConnect,
  pickMatch:b=>{S.matchId=b.dataset.id;S.stageId=null;render()},
  matchGeo:async()=>{const m=M();toast('Buscando GPS…');const g=await getGeo();if(!g){toast('No se pudo obtener la ubicación (permiso o GPS apagado)');return}m.geo=g;saveMatch();render()},
