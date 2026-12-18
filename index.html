@@ -206,6 +206,7 @@ const pfOpts=(div,pf)=>MINOR_ONLY.has(div)?opts([['Minor','Minor']],'Minor'):opt
 const T={
  paper:{n:'Blanco de papel',k:'paper',p:'T',hits:2},
  mini:{n:'Mini papel',k:'paper',p:'T',hits:2},
+ medio:{n:'Medio blanco',k:'paper',p:'T',hits:2},
  ns:{n:'No-shoot',k:'ns',p:'NS'},
  popper:{n:'Popper grande',k:'steel',p:'S'},
  minipop:{n:'Popper chico',k:'steel',p:'S'},
@@ -219,7 +220,7 @@ const T={
  start:{n:'Posición de inicio',k:'',p:''},
  barrel:{n:'Barril',k:'',p:''}
 };
-const GROUPS=[['Papel',['paper','mini','ns']],['Metales',['popper','minipop','plate','rplate','swinger','steel']],['Escenario',['wall','hc','fault','start','barrel']]];
+const GROUPS=[['Papel',['paper','mini','medio','ns']],['Metales',['popper','minipop','plate','rplate','swinger','steel']],['Escenario',['wall','hc','fault','start','barrel']]];
 // Blanco IPSC oficial (Apéndice B2): octógono 450x570 mm. Zonas A/C corridas hacia arriba
 // (A 25-350 mm, C 25-450 mm desde arriba) => abajo queda una zona D más grande. Esquinas en punta.
 const OCTA='-.09,-.38 .09,-.38 .268,-.127 .268,.127 .09,.38 -.09,.38 -.268,.127 -.268,-.127';
@@ -234,6 +235,8 @@ const POP='<path d="M-.2.5h.4v-.06h-.06l-.07-.52a.2.2 0 1 0-.14 0l-.07.52h-.06z"
 const ICON={
  paper:()=>PAPER,
  mini:()=>'<g transform="scale(.62)">'+PAPER+'</g>',
+ medio:()=>PAPER+'<polygon points="-.268,.05 .268,.05 .268,.127 .09,.38 -.09,.38 -.268,.127" fill="#70757b" stroke="#3a3f44" stroke-width=".018" stroke-linejoin="miter"/>'
++'<path d="M-.19.09 L-.04.36 M-.04.09 L.11.36 M.11.09 L.23.31 M-.3.09 L-.17.33" stroke="#9aa0a6" stroke-width=".018"/>',
  ns:()=>`<polygon points="${OCTA}" fill="#fff" stroke="#c62828" stroke-width=".03" stroke-linejoin="miter"/>`
 +'<path d="M-.22-.26 L.22.28 M.22-.26 L-.22.28" stroke="#c62828" stroke-width=".06"/>',
  popper:()=>POP,
