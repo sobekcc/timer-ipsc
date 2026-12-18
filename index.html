@@ -38,8 +38,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 
 <style>
 header{background:var(--band);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-header h1{font-size:34px;font-weight:800;margin-right:auto;line-height:1}
+header h1{font-size:34px;font-weight:800;line-height:1}
 header h1 .club{display:block;font-size:13px;font-weight:600;letter-spacing:.5px;color:var(--acc);text-transform:uppercase;margin-top:2px}
+.ig{display:inline-flex;align-items:center;gap:8px;margin-right:auto;text-decoration:none;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 7px 5px 10px}
+.ig svg{width:20px;height:20px;flex:none}
+.ig .h{font-size:13px;font-weight:600;opacity:.95}
+.ig .f{font-size:12px;font-weight:800;color:#fff;background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);border-radius:999px;padding:4px 10px;white-space:nowrap}
+@media(max-width:600px){.ig .h{display:none}}
 header h1 span{color:var(--acc)}
 header select{background:#2a3238;border-color:#3b454c;color:#fff;max-width:260px}
 .pill{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
@@ -53,6 +58,11 @@ nav button.on{color:#fff;border-bottom-color:var(--acc)}
 </style>
 <header>
   <h1>Timer <span>IPSC</span> <small class="club">Tiro Federal de Campana</small></h1>
+  <a class="ig" href="https://instagram.com/tirodeportivoflor" target="_blank" rel="noopener" aria-label="Seguir a tirodeportivoflor en Instagram">
+   <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="17.6" cy="6.4" r="1.4" fill="#fff" stroke="none"/></svg>
+   <span class="h">@tirodeportivoflor<br><small style="opacity:.7;font-weight:500">novedades</small></span>
+   <span class="f">Seguir</span>
+  </a>
   <select id="hdrMatch" aria-label="Match activo" data-ch="hdrMatch"></select>
   <span class="pill"><span id="btDot" class="dot"></span><span id="btTxt">Timer desconectado</span></span>
   <button id="btBtn" class="pri" data-act="btConnect">Conectar timer</button>
