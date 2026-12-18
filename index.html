@@ -158,7 +158,11 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const fmtDT=iso=>{try{return new Date(iso).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}catch(e){return iso}};
 const f2=n=>(+n||0).toFixed(2);
-const DIVS=['Open','Standard','Production','Production Optics','Classic','Revolver','PCC'];
+const DIVS=['Open','Standard','Classic','Production','Production Optics','Optics','Revolver','PCC'];
+const MINOR_ONLY=new Set(['Production','Production Optics','Optics']);
+const CATS=[['Overall','General (Overall)'],['Lady','Lady (dama)'],['Lady Senior','Lady Senior (dama +50)'],['Super Junior','Super Junior (menor de 16)'],['Junior','Junior (menor de 21)'],['Senior','Senior (+50)'],['Super Senior','Super Senior (+60)'],['Grand Senior','Grand Senior (+70)']];
+const catOf=s=>s?.cat||'Overall';
+const pfOpts=(div,pf)=>MINOR_ONLY.has(div)?opts([['Minor','Minor']],'Minor'):opts([['Minor','Minor'],['Major','Major']],pf);
 
 /* ---------- elementos de stage ---------- */
 const T={
@@ -200,7 +204,7 @@ const iconSvg=t=>`<svg viewBox="-.6 -.6 1.2 1.2" aria-hidden="true">${ICON[t]({l
 
 /* ---------- datos y almacenamiento ---------- */
 let D={shooters:[],matches:[],runs:[]};
-let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',hShooter:''};
+let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
 let sc={};
 let manualT='';let obsT='';
@@ -267,6 +271,7 @@ function vMatches(){
  <div>${m?`<div class="card">
   <div class="row"><label style="flex:2 1 200px">Nombre del match<input data-ch="mF" data-f="name" value="${esc(m.name)}"></label>
   <label style="flex:1 1 140px">Fecha<input type="date" data-ch="mF" data-f="date" value="${esc(m.date)}"></label></div>
+  <label style="margin-top:10px">Clasificación<select data-ch="mF" data-f="mode">${opts([['practica','Práctica: todos juntos'],['division','Por división y categoría (reglamento IPSC)']],m.mode||'practica')}</select></label>
   <div class="row" style="margin-top:10px"><label style="flex:2 1 200px">Lugar / club<input data-ch="mF" data-f="place" value="${esc(m.place||'')}" placeholder="Nombre del polígono"></label>
   <div class="geo" style="flex:1 1 200px">Ubicación: ${geoLink(m.geo)}<br><button class="sm" data-act="matchGeo">Tomar ubicación GPS</button></div></div>
   <h3>Stages</h3>
@@ -274,7 +279,7 @@ function vMatches(){
   <form class="row" data-sub="addStage" style="margin-top:10px"><label style="flex:1">Nueva stage<input id="nsName" placeholder="Stage ${m.stages.length+1}"></label><button>Agregar stage</button></form>
   <div class="row" style="justify-content:space-between;align-items:center"><h3>Orden de tiro</h3>${(m.shooterIds||[]).length>1?'<button class="sm" data-act="shuffle">Sortear orden</button>':''}</div>
   ${(()=>{const ids=(m.shooterIds||[]).filter(SH),out=D.shooters.filter(s=>!ids.includes(s.id));
-   return (ids.length?`<div class="list">${ids.map((id,i)=>{const s=SH(id);return`<div class="item" style="cursor:default"><span><b>${i+1}. ${esc(s.name)}</b> <span class="muted">${esc(s.div)} · ${esc(s.pf)}</span></span><span class="row"><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="-1" aria-label="Subir"${i?'':' disabled'}>▲</button><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="1" aria-label="Bajar"${i<ids.length-1?'':' disabled'}>▼</button><button class="sm ghost" data-act="outShooter" data-id="${esc(id)}">Quitar</button></span></div>`}).join('')}</div>`:'<p class="muted">Todavía no hay participantes.</p>')
+   return (ids.length?`<div class="list">${ids.map((id,i)=>{const s=SH(id);return`<div class="item" style="cursor:default"><span><b>${i+1}. ${esc(s.name)}</b> <span class="muted">${esc(s.div)} · ${esc(s.pf)}${catOf(s)!=='Overall'?' · '+esc(s.cat):''}</span></span><span class="row"><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="-1" aria-label="Subir"${i?'':' disabled'}>▲</button><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="1" aria-label="Bajar"${i<ids.length-1?'':' disabled'}>▼</button><button class="sm ghost" data-act="outShooter" data-id="${esc(id)}">Quitar</button></span></div>`}).join('')}</div>`:'<p class="muted">Todavía no hay participantes.</p>')
    +(out.length?`<p class="muted" style="margin:12px 0 6px">Agregar al match:</p><div class="row">${out.map(s=>`<button class="sm" data-act="inShooter" data-id="${esc(s.id)}">+ ${esc(s.name)}</button>`).join('')}</div>`:'')
    +(D.shooters.length?'':'<p class="muted">Cargá tiradores en la pestaña Tiradores.</p>')})()}
   <h3>Observaciones del match</h3>
@@ -288,13 +293,15 @@ function vShooters(){
  $('#view').innerHTML=`<h2>Tiradores</h2>
  <form class="card row" data-sub="addShooter" style="margin-bottom:16px">
   <label style="flex:2 1 200px">Nombre y apellido<input id="shName" required></label>
-  <label style="flex:1 1 160px">División<select id="shDiv">${opts(DIVS.map(d=>[d,d]),'Production')}</select></label>
-  <label style="flex:1 1 120px">Factor<select id="shPf">${opts([['Minor','Minor'],['Major','Major']],'Minor')}</select></label>
+  <label style="flex:1 1 160px">División<select id="shDiv" data-ch="shDivNew">${opts(DIVS.map(d=>[d,d]),'Production')}</select></label>
+  <label style="flex:1 1 120px">Factor<select id="shPf">${pfOpts('Production','Minor')}</select></label>
+  <label style="flex:1 1 200px">Categoría<select id="shCat">${opts(CATS,'Overall')}</select></label>
   <label style="flex:1 1 170px">WhatsApp<input id="shTel" type="tel" inputmode="tel" placeholder="11 2345 6789"></label>
   <label style="flex:2 1 200px">Mail<input id="shMail" type="email" placeholder="nombre@mail.com"></label>
   <button class="pri">Agregar</button></form>
+ <p class="muted">Production, Production Optics y Optics puntúan solo Minor. Categorías según el reglamento IPSC: Lady y Lady Senior son para mujeres; las de edad se cuentan al primer día del match. Si no corresponde ninguna, dejá General.</p>
  <p class="muted">El WhatsApp va con código de área sin 0 ni 15 (ej.: 11 2345 6789). Se completa solo el +54 9 de Argentina; para otro país poné el número entero con +.</p>
- ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>WhatsApp</th><th>Mail</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${opts([['Minor','Minor'],['Major','Major']],s.pf)}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
+ ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
 }
 
 /* ---------- dibujo de stage ---------- */
@@ -372,7 +379,7 @@ function vShoot(){
  if(!part.find(s=>s.id===S.shooterId))S.shooterId=part[0]?.id||null;
  $('#view').innerHTML=`<div class="row" style="margin-bottom:14px">
   <label style="flex:1 1 200px">Stage<select data-ch="pickStage">${m.stages.length?opts(m.stages.map(s=>[s.id,s.name]),S.stageId):'<option>Sin stages</option>'}</select></label>
-  <label style="flex:1 1 220px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map((s,i)=>[s.id,`${i+1}. ${s.name} · ${s.div} ${s.pf}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label></div>
+  <label style="flex:1 1 220px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map((s,i)=>[s.id,`${i+1}. ${s.name} · ${s.div} ${s.pf}${catOf(s)!=='Overall'?' · '+s.cat:''}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label></div>
  ${!part.length?'<p class="muted">Marcá los participantes del match en la pestaña Matches.</p>':''}
  <div class="two"><div>
   <div class="timer" id="tp"></div>
@@ -417,10 +424,10 @@ function vScore(){
 }
 
 /* ---------- vista: resultados ---------- */
-function bestRuns(m,st,div=S.div){const by={};for(const r of D.runs)if(r.matchId===m.id&&r.stageId===st.id){const s=SH(r.shooterId);if(div&&(s?.div||r.div)!==div)continue;if(!by[r.shooterId]||r.hf>by[r.shooterId].hf)by[r.shooterId]=r}return Object.values(by).sort((a,b)=>b.hf-a.hf)}
-function results(m,div){
+function bestRuns(m,st,div,cat){const by={};for(const r of D.runs)if(r.matchId===m.id&&r.stageId===st.id){const s=SH(r.shooterId);if(div&&(s?.div||r.div)!==div)continue;if(cat&&cat!=='Overall'&&(s?catOf(s):(r.cat||'Overall'))!==cat)continue;if(!by[r.shooterId]||r.hf>by[r.shooterId].hf)by[r.shooterId]=r}return Object.values(by).sort((a,b)=>b.hf-a.hf)}
+function results(m,div,cat){
  const tot={},stages=[];
- for(const st of m.stages){const rs=bestRuns(m,st,div),best=rs[0]?.hf||0,max=stageMax(st);
+ for(const st of m.stages){const rs=bestRuns(m,st,div,cat),best=rs[0]?.hf||0,max=stageMax(st);
   const rows=rs.map((r,i)=>{const sp=best?r.hf/best*max:0,nm=SH(r.shooterId)?.name||r.shooterName;
    const o=tot[r.shooterId]=tot[r.shooterId]||{sid:r.shooterId,name:nm,div:SH(r.shooterId)?.div||r.div,pts:0,n:0};o.pts+=sp;o.n++;
    return{r,nm,sp,pct:best?r.hf/best*100:0,pos:i+1}});
@@ -430,19 +437,28 @@ function results(m,div){
 }
 function vResults(){
  const m=M();if(!m){$('#view').innerHTML='<div class="empty">Elegí un match.</div>';return}
- const R=results(m,S.div);
- const html=R.stages.map(({st,max,rows})=>`<h3>${esc(st.name)} <span class="muted">· ${max} pts máx.</span></h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th class="n">Tiempo</th><th class="n">Puntos</th><th class="n">HF</th><th class="n">Pts stage</th><th class="n">%</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.pos}</td><td>${esc(x.nm)}</td><td class="n">${f2(x.r.time)}</td><td class="n">${x.r.points}</td><td class="n">${x.r.hf.toFixed(4)}</td><td class="n">${x.sp.toFixed(4)}</td><td class="n">${x.pct.toFixed(2)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas en esta stage.</p>'}`).join('');
- $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(m.name)}</h2><label>División<select data-ch="resDiv">${opts([['','Todas'],...DIVS.map(d=>[d,d])],S.div)}</select></label></div>
- <p class="muted">Se toma la mejor pasada de cada tirador en cada stage. ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</p>
- <h3>General</h3>${R.ov.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th>División</th><th class="n">Stages</th><th class="n">Puntos</th><th class="n">%</th><th></th></tr></thead><tbody>${R.ov.map(o=>`<tr><td>${o.pos}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.div)}</td><td class="n">${o.n}</td><td class="n">${o.pts.toFixed(4)}</td><td class="n">${o.pct.toFixed(2)}%</td><td><button class="sm" data-act="share" data-id="${esc(o.sid)}">Enviar resultado</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hay pasadas guardadas.</p>'}${html}`;
+ const prac=(m.mode||'practica')==='practica';
+ const present=[...new Set(D.runs.filter(r=>r.matchId===m.id).map(r=>SH(r.shooterId)?.div||r.div))].sort((a,b)=>DIVS.indexOf(a)-DIVS.indexOf(b));
+ const divs=S.div?[S.div]:prac?['']:present;
+ const catL=S.cat&&S.cat!=='Overall'?' · '+S.cat:'';
+ const block=div=>{const R=results(m,div,S.cat);
+  const stg=R.stages.map(({st,max,rows})=>`<h3>${esc(st.name)} <span class="muted">· ${max} pts máx.</span></h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th>${div?'':'<th>División</th>'}<th class="n">Tiempo</th><th class="n">Puntos</th><th class="n">HF</th><th class="n">Pts stage</th><th class="n">%</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.pos}</td><td>${esc(x.nm)}</td>${div?'':`<td>${esc(SH(x.r.shooterId)?.div||x.r.div)}</td>`}<td class="n">${f2(x.r.time)}</td><td class="n">${x.r.points}</td><td class="n">${x.r.hf.toFixed(4)}</td><td class="n">${x.sp.toFixed(4)}</td><td class="n">${x.pct.toFixed(2)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas en esta stage.</p>'}`).join('');
+  return `<section style="margin-top:22px"><h2 style="border-bottom:4px solid var(--acc);padding-bottom:6px">${div?esc(div):'Práctica · todos juntos'}${esc(catL)}</h2>
+  <h3>General</h3>${R.ov.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th>División</th><th>Categoría</th><th class="n">Stages</th><th class="n">Puntos</th><th class="n">%</th><th></th></tr></thead><tbody>${R.ov.map(o=>`<tr><td>${o.pos}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.div)}</td><td>${esc(catOf(SH(o.sid)))}</td><td class="n">${o.n}</td><td class="n">${o.pts.toFixed(4)}</td><td class="n">${o.pct.toFixed(2)}%</td><td><button class="sm" data-act="share" data-id="${esc(o.sid)}">Enviar resultado</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas para este filtro.</p>'}${stg}</section>`};
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(m.name)}</h2>
+ <div class="row"><label>División<select data-ch="resDiv">${opts([['',prac?'Todas juntas (práctica)':'Cada división por separado'],...DIVS.map(d=>[d,d])],S.div)}</select></label>
+ <label>Categoría<select data-ch="resCat">${opts([['','Todas'],...CATS.slice(1)],S.cat||'')}</select></label></div></div>
+ <p class="muted">${prac?'Clasificación de práctica: todos compiten juntos.':'Clasificación por división según reglamento IPSC; las categorías se comparan dentro de cada división.'} Se toma la mejor pasada de cada tirador en cada stage. ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}. El tipo de clasificación se cambia en Matches.</p>
+ ${divs.length?divs.map(block).join(''):'<p class="muted">Todavía no hay pasadas guardadas.</p>'}`;
 }
 
 /* ---------- compartir resultados ---------- */
 function resultText(m,sid){
- const sh=SH(sid),div=sh?.div||'',R=results(m,div),L=[];
- L.push(`*${m.name}*`,`${fmtD(m.date)}${m.place?' · '+m.place:''}`,'',`Tirador: *${sh?.name||''}* (${div} ${sh?.pf||''})`);
+ const sh=SH(sid),prac=(m.mode||'practica')==='practica',sd=sh?.div||'',div=prac?'':sd,cat=catOf(sh),R=results(m,div,''),L=[];
+ L.push(`*${m.name}*`,`${fmtD(m.date)}${m.place?' · '+m.place:''}`,'',`Tirador: *${sh?.name||''}* (${sd} ${sh?.pf||''}${cat!=='Overall'?' · '+cat:''})`);
  const o=R.ov.find(x=>x.sid===sid);
- if(o)L.push(`General ${div}: *${o.pos}º de ${R.ov.length}* · ${o.pts.toFixed(4)} pts · ${o.pct.toFixed(2)}%`);
+ if(o)L.push(`${prac?'General práctica':'General '+sd}: *${o.pos}º de ${R.ov.length}* · ${o.pts.toFixed(4)} pts · ${o.pct.toFixed(2)}%`);
+ if(!prac&&cat!=='Overall'){const Rc=results(m,div,cat),oc=Rc.ov.find(x=>x.sid===sid);if(oc)L.push(`Categoría ${cat}: *${oc.pos}º de ${Rc.ov.length}* · ${oc.pct.toFixed(2)}%`)}
  for(const{st,rows}of R.stages){const x=rows.find(y=>y.r.shooterId===sid);if(!x)continue;const t=x.r.tot;
   L.push('',`*${st.name}*`,`Tiempo ${f2(x.r.time)} s · ${x.r.points} pts · HF ${x.r.hf.toFixed(4)}`,`Puesto ${x.pos}º de ${rows.length} · ${x.sp.toFixed(4)} pts de stage · ${x.pct.toFixed(2)}%`,`A ${t.A} · C ${t.C} · D ${t.D} · Metal ${t.SH} · Miss ${t.M} · NS ${t.NS} · PE ${t.PE}`);
   if(x.r.shots?.length>1)L.push('Splits: '+x.r.shots.map((v,i)=>i?f2((v-x.r.shots[i-1])/1000):f2(v/1000)).join(' / '));
@@ -558,7 +574,7 @@ const ACT={
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
   if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
   const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
-  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,createdAt:new Date().toISOString(),geo:null};
+  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
   const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id;
   live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();
@@ -567,11 +583,11 @@ const ACT={
  },
  delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
  expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
- expCsv:()=>{const h=['fecha_hora','match','stage','tirador','division','factor','tiempo','puntos','hf','A','C','D','metal','miss','ns','pe','lat','lng','origen','disparos','observaciones'];
-  const rows=D.runs.map(r=>[fmtDT(r.createdAt),r.matchName,r.stageName,r.shooterName,r.div,r.pf,r.time,r.points,r.hf,r.tot.A,r.tot.C,r.tot.D,r.tot.SH,r.tot.M,r.tot.NS,r.tot.PE,r.geo?.lat??'',r.geo?.lng??'',r.src,(r.shots||[]).map(t=>f2(t/1000)).join(' '),r.obs||'']);
+ expCsv:()=>{const h=['fecha_hora','match','stage','tirador','division','factor','categoria','tiempo','puntos','hf','A','C','D','metal','miss','ns','pe','lat','lng','origen','disparos','observaciones'];
+  const rows=D.runs.map(r=>[fmtDT(r.createdAt),r.matchName,r.stageName,r.shooterName,r.div,r.pf,r.cat||'Overall',r.time,r.points,r.hf,r.tot.A,r.tot.C,r.tot.D,r.tot.SH,r.tot.M,r.tot.NS,r.tot.PE,r.geo?.lat??'',r.geo?.lng??'',r.src,(r.shots||[]).map(t=>f2(t/1000)).join(' '),r.obs||'']);
   offerFile('timer-ipsc-'+today()+'.csv','\ufeff'+[h,...rows].map(x=>x.map(csvq).join(',')).join('\n'),'text/csv')},
  demo:async()=>{
-  const sh=[['Martín Gómez','Production','Minor'],['Lucía Fernández','Standard','Major'],['Diego Romero','Production Optics','Minor']].map(([name,div,pf])=>({id:uid(),name:name+' (ejemplo)',div,pf}));
+  const sh=[['Martín Gómez','Production','Minor','Overall'],['Lucía Fernández','Standard','Major','Lady'],['Diego Romero','Production Optics','Minor','Senior']].map(([name,div,pf,cat])=>({id:uid(),name:name+' (ejemplo)',div,pf,cat}));
   const el=(t,x,y,r=0,label='',len)=>{const e={id:uid(),t,x,y,r,label};if(len)e.len=len;if(T[t].hits)e.hits=2;return e};
   const st={id:uid(),name:'Stage 1 · El pasillo',w:16,h:12,els:[el('fault',8,10,0,'',8),el('start',8,10.8),el('wall',5,6,90,'',3.6),el('wall',11,6,90,'',3.6),el('paper',3,2,0,'T1'),el('paper',5,1.5,0,'T2'),el('ns',4,2.2,0,'NS1'),el('popper',8,1.5,0,'S1'),el('plate',9.5,2,0,'S2'),el('paper',12,2,0,'T3'),el('hc',12,3.4,0,'',1),el('swinger',14,1.5,0,'S3'),el('paper',11,1.5,0,'T4'),el('barrel',8,7.5)]};
   const m={id:uid(),name:'Práctica de ejemplo',date:today(),place:'',notes:'',stages:[st],shooterIds:sh.map(s=>s.id),createdAt:new Date().toISOString()};
@@ -583,7 +599,8 @@ const CH={
  hdrMatch:b=>{S.matchId=b.value;S.stageId=null;S.sel=null;render()},
  mF:b=>{const m=M();m[b.dataset.f]=b.value;saveMatch();render()},
  toggleShooter:b=>{const m=M(),id=b.dataset.id;m.shooterIds=(m.shooterIds||[]).filter(x=>x!==id);if(b.checked)m.shooterIds.push(id);saveMatch()},
- shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;Store.put('shooters',s)},
+ shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
+ shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},
  pickStage:b=>{S.stageId=b.value;S.sel=null;sc={};render()},
  pickShooter:b=>{S.shooterId=b.value;vScore()},
  stF:b=>{const st=ST();st[b.dataset.f]=Math.max(5,Math.min(60,Math.round(+b.value)||16));saveMatch();render()},
@@ -591,13 +608,14 @@ const CH={
  runObs:b=>{obsT=b.value},
  manT:b=>{manualT=b.value.trim();vTimer();vScore()},
  resDiv:b=>{S.div=b.value;render()},
+ resCat:b=>{S.cat=b.value;render()},
  hShooter:b=>{S.hShooter=b.value;render()},
  impJson:async b=>{const f=b.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const c of['shooters','matches','runs'])for(const o of j[c]||[]){if(!o?.id)continue;const i=D[c].findIndex(x=>x.id===o.id);if(i>=0)D[c][i]=o;else D[c].push(o);await Store.put(c,o);n++}toast(n+' registros importados');if(!S.matchId)S.matchId=sortedMatches()[0]?.id||null;render()}catch(e){toast('Archivo no válido')}}
 };
 const SUB={
- newMatch:()=>{const m={id:uid(),name:$('#nmName').value.trim()||'Práctica',date:$('#nmDate').value||today(),place:'',stages:[],shooterIds:D.shooters.map(s=>s.id),createdAt:new Date().toISOString(),geo:null};D.matches.push(m);S.matchId=m.id;S.stageId=null;Store.put('matches',m);render();getGeo().then(g=>{if(g){m.geo=g;Store.put('matches',m);if(S.view==='matches')render()}})},
+ newMatch:()=>{const m={id:uid(),name:$('#nmName').value.trim()||'Práctica',date:$('#nmDate').value||today(),place:'',mode:'practica',stages:[],shooterIds:D.shooters.map(s=>s.id),createdAt:new Date().toISOString(),geo:null};D.matches.push(m);S.matchId=m.id;S.stageId=null;Store.put('matches',m);render();getGeo().then(g=>{if(g){m.geo=g;Store.put('matches',m);if(S.view==='matches')render()}})},
  addStage:()=>{const m=M(),s={id:uid(),name:$('#nsName').value.trim()||'Stage '+(m.stages.length+1),w:16,h:12,els:[]};m.stages.push(s);saveMatch();render()},
- addShooter:()=>{const s={id:uid(),name:$('#shName').value.trim(),div:$('#shDiv').value,pf:$('#shPf').value,tel:$('#shTel').value.trim(),mail:$('#shMail').value.trim()};if(!s.name)return;D.shooters.push(s);Store.put('shooters',s);const m=M();if(m){m.shooterIds=[...(m.shooterIds||[]),s.id];saveMatch()}render();$('#shName')?.focus()}
+ addShooter:()=>{const s={id:uid(),name:$('#shName').value.trim(),div:$('#shDiv').value,pf:MINOR_ONLY.has($('#shDiv').value)?'Minor':$('#shPf').value,cat:$('#shCat').value,tel:$('#shTel').value.trim(),mail:$('#shMail').value.trim()};if(!s.name)return;D.shooters.push(s);Store.put('shooters',s);const m=M();if(m){m.shooterIds=[...(m.shooterIds||[]),s.id];saveMatch()}render();$('#shName')?.focus()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.closest('svg')){e.preventDefault();ACT[b.dataset.act]?.(b,e)}});
 document.addEventListener('change',e=>{const b=e.target.closest('[data-ch]');if(b)CH[b.dataset.ch]?.(b)});

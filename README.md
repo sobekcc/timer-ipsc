@@ -7,7 +7,8 @@ App de práctica IPSC para tablet Android que se conecta por Bluetooth al shot t
 - **Tirar**: recibe los disparos del timer en vivo (tiempos y splits). Para cada pasada puntuás A/C/D/M por impacto, no-shoots, metales (cayó/miss) y procedurales. Calcula puntos y hit factor según Major o Minor.
 - **Stage**: editor para dibujar la stage con blancos de papel, mini papel, no-shoots, poppers grandes y chicos, platos y placas de caer, metales colgantes, metal personalizado, mamparas, tachas/hard cover, línea de falta, posición de inicio y barriles.
 - **Matches**: crear y editar matches (nombre, fecha, lugar, ubicación GPS y observaciones), stages y participantes con **orden de tiro** configurable (subir, bajar o sortear).
-- **Tiradores**: lista con división, factor de potencia, WhatsApp y mail.
+- **Tiradores**: lista con división, factor de potencia, categoría, WhatsApp y mail.
+- **Clasificación** (se elige en cada match): *Práctica* (todos juntos) o *Por división y categoría* según el reglamento IPSC.
 - **Resultados**: hit factor, puntos de stage y porcentajes por stage y en la general, con filtro por división. Botón **Enviar resultado** para mandarle a cada tirador su resultado por WhatsApp, por mail o por otra app.
 - **Historial**: todas las pasadas con fecha, hora, ubicación GPS y observaciones. Exporta CSV y copia de seguridad JSON; también importa.
 
@@ -52,6 +53,13 @@ Fuente: el análisis del proyecto [jkesseler/sg-timer-led-display](https://githu
 | Miss / No-shoot / Procedural | −10 | −10 |
 
 Hit factor = puntos ÷ tiempo. Puntos de stage = (HF ÷ mejor HF) × puntos máximos.
+
+## Divisiones y categorías (reglamento IPSC de pistola)
+
+- Divisiones: Open, Standard, Classic, Production, Production Optics, Optics, Revolver (y PCC aparte). Production, Production Optics y Optics puntúan solo Minor.
+- Categorías: Overall, Lady, Lady Senior, Super Junior (menor de 16), Junior (menor de 21), Senior (+50), Super Senior (+60), Grand Senior (+70). Las edades se cuentan al primer día del match. Las categorías se comparan dentro de cada división.
+
+Revisá el reglamento vigente en ipsc.org por si cambia algo.
 
 ## Archivos
 
