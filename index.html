@@ -136,6 +136,9 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
 #toast.on{opacity:1}
 #dlg,#catDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
+#gate{position:fixed;inset:0;background:#1d2327;display:grid;place-items:center;z-index:50;padding:16px}
+#gate>div{background:var(--bg);border-radius:16px;padding:26px;max-width:330px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#gate.ok{display:none}
 #dlg.on,#catDlg.on{display:grid}
 #dlg>div,#catDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
 #catDlg label{display:block}#catDlg select,#catDlg input{width:100%}
@@ -174,11 +177,30 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
   <p id="chOut" class="muted" style="margin:2px 0 0">Completá los datos y te sugiero la categoría.</p>
  </div>
  <div class="row" style="margin-top:16px"><button class="pri" id="chUse" disabled>Usar esta categoría</button><button id="chCancel">Cancelar</button></div></div></div>
+<div id="gate"><div>
+ <p style="font-weight:800;font-size:20px;margin:0">Timer <span style="color:var(--acc)">IPSC</span></p>
+ <p class="muted" style="margin:2px 0 16px">Tiro Federal de Campana · ingresá el código de acceso</p>
+ <input id="gatePin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="● ● ● ●" style="font-size:30px;text-align:center;letter-spacing:14px;width:100%;padding:12px">
+ <button class="pri" id="gateOk" style="width:100%;margin-top:14px">Entrar</button>
+ <p id="gateErr" style="color:#c62828;font-weight:600;margin:10px 0 0;min-height:18px;text-align:center"></p>
+</div></div>
 
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- acceso con código ---------- */
+const PIN_HASH='a3ee76bc34cc901c001c6d6ca332c0eb14d6ad825ebe529a531482859344d885';
+async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+(function initGate(){const g=$('#gate');if(!g)return;
+ if(localStorage.getItem('timeripsc_pin')==='1'){g.classList.add('ok');return}
+ const inp=$('#gatePin'),ok=$('#gateOk'),err=$('#gateErr');
+ const tryPin=async()=>{const v=(inp.value||'').trim();if(v.length<4){err.textContent='Ingresá los 4 dígitos';return}
+  try{if(await sha256(v)===PIN_HASH){localStorage.setItem('timeripsc_pin','1');g.classList.add('ok');return}}catch(e){}
+  err.textContent='Código incorrecto';inp.value='';inp.focus()};
+ ok.onclick=tryPin;inp.onkeydown=e=>{if(e.key==='Enter')tryPin()};
+ setTimeout(()=>inp.focus(),120);
+})();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
