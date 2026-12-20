@@ -140,6 +140,7 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 #gate{position:fixed;inset:0;background:#1d2327;display:grid;place-items:center;z-index:50;padding:16px}
 #gate>div{background:var(--bg);border-radius:16px;padding:26px;max-width:330px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 #gate.ok{display:none}
+@media print{#nav,header,#toast,.noprint,.pal,.ig{display:none!important}#view{padding:0!important}body{background:#fff}.scroll{overflow:visible!important}.card{break-inside:avoid}}
 #dlg.on,#catDlg.on{display:grid}
 #dlg>div,#catDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
 #catDlg label{display:block}#catDlg select,#catDlg input{width:100%}
@@ -344,7 +345,7 @@ function render(){
  const ms=sortedMatches();
  $('#hdrMatch').innerHTML=ms.length?opts(ms.map(m=>[m.id,m.name+' · '+fmtD(m.date)]),S.matchId):'<option>Sin matches</option>';
  if(!ready){$('#view').innerHTML='<p class="muted">Cargando datos…</p>';return}
- ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory,help:vHelp})[S.view]();
+ ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory,help:vHelp,report:vReport})[S.view]();
 }
 
 /* ---------- vista: matches ---------- */
@@ -362,6 +363,7 @@ function vMatches(){
   <div class="row"><label style="flex:2 1 200px">Nombre del match<input data-ch="mF" data-f="name" value="${esc(m.name)}"></label>
   <label style="flex:1 1 140px">Fecha<input type="date" data-ch="mF" data-f="date" value="${esc(m.date)}"></label></div>
   <label style="margin-top:10px">Clasificación<select data-ch="mF" data-f="mode">${opts([['practica','Práctica: todos juntos'],['division','Por división y categoría (reglamento IPSC)']],m.mode||'practica')}</select></label>
+  <label class="row" style="margin-top:10px;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ch="mPractica" ${m.practica?'checked':''} style="width:auto;margin-top:3px"> <span><b>Modo práctica</b> — se repite el mismo stage indefinidamente: no pasa solo al siguiente tirador y guarda <b>todas las pasadas (reps)</b> de cada uno para ver el progreso y sacar un informe por tirador.</span></label>
   <div class="row" style="margin-top:10px"><label style="flex:2 1 200px">Lugar / club<input data-ch="mF" data-f="place" value="${esc(m.place||'')}" placeholder="Nombre del polígono"></label>
   <div class="geo" style="flex:1 1 200px">Ubicación: ${geoLink(m.geo)}<br><button class="sm" data-act="matchGeo">Tomar ubicación GPS</button></div></div>
   <h3>Stages</h3>
@@ -514,7 +516,7 @@ function vShoot(){
   <div class="timer" id="tp"></div>
   <div class="row" style="margin-top:12px">
    <label style="flex:1 1 150px">Tiempo manual (s)<input id="manT" inputmode="decimal" placeholder="Usa el del timer" value="${esc(manualT)}" data-ch="manT"></label>
-   <button data-act="sim">Simular disparos</button><button class="ghost" data-act="resetStr">Nueva pasada</button></div>
+   <button data-act="sim">Simular disparos</button><button class="ghost" data-act="resetStr">↺ Reshoot (reiniciar pasada)</button><button class="ghost" data-act="undoRun">Deshacer última guardada</button></div>
   <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet, con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie de la lista. Después iniciá cada pasada con el botón del timer: los disparos aparecen solos acá. Mantené la pantalla encendida mientras practicás.</p>
   <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b> al mismo timer (no hace falta volver a elegirlo). <b>Importante:</b> el Special Pie <b>no puede reenviar</b> los disparos de una pasada ya hecha; si el corte fue justo durante una pasada, leé el tiempo en la pantalla del timer y cargalo en <b>Tiempo manual</b>.</p>
   <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
@@ -569,8 +571,51 @@ function results(m,div,cat){
  const ov=Object.values(tot).sort((a,b)=>b.pts-a.pts),top=ov[0]?.pts||0;ov.forEach((o,i)=>{o.pos=i+1;o.pct=top?o.pts/top*100:0});
  return{stages,ov};
 }
+function shooterStats(sid,mid){
+ const runs=D.runs.filter(r=>r.shooterId===sid&&(!mid||r.matchId===mid)).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
+ if(!runs.length)return null;
+ const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+ const hf=runs.map(r=>r.hf),times=runs.map(r=>r.time),firsts=runs.map(r=>r.shots?.length?r.shots[0]/1000:null).filter(v=>v!=null);
+ let trend=0;if(runs.length>=2){const h=Math.floor(hf.length/2)||1;trend=avg(hf.slice(h))-avg(hf.slice(0,h))}
+ return{runs,n:runs.length,bestHF:Math.max(...hf),avgHF:avg(hf),bestTime:Math.min(...times),avgTime:avg(times),bestFirst:firsts.length?Math.min(...firsts):null,trend};
+}
+function practiceDashboard(m){
+ const sids=[...new Set(D.runs.filter(r=>r.matchId===m.id).map(r=>r.shooterId))];
+ const rows=sids.map(sid=>({sid,st:shooterStats(sid,m.id)})).filter(x=>x.st).sort((a,b)=>b.st.bestHF-a.st.bestHF);
+ if(!rows.length)return '<p class="muted">Todavía no hay pasadas. Andá a <b>Tirar</b> y guardá reps.</p>';
+ return `<h3>Progreso de la práctica · por tirador</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Tirador</th><th class="n">Reps</th><th class="n">Mejor HF</th><th class="n">HF prom</th><th>Tendencia</th><th class="n">Mejor tiempo</th><th></th></tr></thead><tbody>
+ ${rows.map(({sid,st})=>{const nm=SH(sid)?.name||st.runs[0].shooterName;const tr=st.trend>0.05?'<span style="color:#1f9d55;font-weight:700">▲ mejoró</span>':st.trend<-0.05?'<span style="color:#c62828;font-weight:700">▼ bajó</span>':'<span class="muted">→ igual</span>';
+  return `<tr><td><b>${esc(nm)}</b></td><td class="n">${st.n}</td><td class="n">${st.bestHF.toFixed(3)}</td><td class="n">${st.avgHF.toFixed(3)}</td><td>${tr}</td><td class="n">${f2(st.bestTime)}</td><td><button class="sm" data-act="report" data-id="${esc(sid)}">Informe</button></td></tr>`}).join('')}
+ </tbody></table></div>`;
+}
+function vReport(){
+ const m=M(),sid=S.report,st=shooterStats(sid,m?.id);
+ if(!m||!st){$('#view').innerHTML=`<div class="empty">Sin datos para el informe. <button class="pri" data-act="nav" data-v="results">Volver</button></div>`;return}
+ const sh=SH(sid),nm=sh?.name||st.runs[0].shooterName;
+ const hf=st.runs.map(r=>r.hf),first=st.runs.map(r=>r.shots?.length?r.shots[0]/1000:null),split=st.runs.map(r=>{const s=r.shots;return s&&s.length>1?(s[s.length-1]-s[0])/1000/(s.length-1):null});
+ const trTxt=st.trend>0.05?'<b style="color:#1f9d55">mejoró ▲</b>':st.trend<-0.05?'<b style="color:#c62828">bajó ▼</b>':'<b>se mantuvo →</b>';
+ $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><button class="pri" data-act="printReport">🖨 Imprimir / Guardar PDF</button></div>
+ <div id="report">
+  <div style="background:#1d2327;color:#fff;padding:14px 16px;border-radius:12px"><div style="font-size:22px;font-weight:800;color:#e4572e">Informe del tirador</div><div style="font-size:15px">${esc(nm)} · ${esc(sh?.div||st.runs[0].div)} ${esc(sh?.pf||st.runs[0].pf)}${catOf(sh)!=='Overall'?' · '+esc(catOf(sh)):''}</div><div style="opacity:.85;font-size:12px;margin-top:2px">${esc(m.name)} · ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</div></div>
+  <div class="tot" style="margin-top:12px"><div>Reps<b>${st.n}</b></div><div class="hf">Mejor HF<b>${st.bestHF.toFixed(3)}</b></div><div>HF prom<b>${st.avgHF.toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(st.bestTime)}</b></div><div>Tiempo prom<b>${f2(st.avgTime)}</b></div><div>1er disp.<b>${st.bestFirst!=null?f2(st.bestFirst):'–'}</b></div></div>
+  <p class="muted">En esta práctica el tirador ${trTxt} (promedio de hit factor del inicio vs. el final).</p>
+  <h3>Evolución</h3>
+  ${lineChart(hf,{label:'Hit factor',color:'#e4572e',fmt:x=>x.toFixed(2),lowerBetter:false})}
+  ${lineChart(first,{label:'Primer disparo (s)',color:'#2f6fb0',fmt:x=>x.toFixed(2),lowerBetter:true})}
+  ${lineChart(split,{label:'Split promedio (s)',color:'#1f9d55',fmt:x=>x.toFixed(2),lowerBetter:true})}
+  <h3>Todas las pasadas</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Fecha/hora</th><th>Stage</th><th class="n">Tiempo</th><th class="n">Pts</th><th class="n">HF</th><th class="n">A/C/D</th><th class="n">M/NS/PE</th><th class="n">1er</th></tr></thead><tbody>
+  ${st.runs.map((r,i)=>`<tr><td>${i+1}</td><td>${fmtDT(r.createdAt)}</td><td>${esc(r.stageName)}</td><td class="n">${f2(r.time)}</td><td class="n">${r.points}</td><td class="n">${r.hf.toFixed(4)}</td><td class="n">${r.tot.A}/${r.tot.C}/${r.tot.D}</td><td class="n">${r.tot.M}/${r.tot.NS}/${r.tot.PE}</td><td class="n">${r.shots?.length?f2(r.shots[0]/1000):'–'}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="muted" style="margin-top:12px">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor</p>
+ </div>`;
+}
 function vResults(){
  const m=M();if(!m){$('#view').innerHTML='<div class="empty">Elegí un match.</div>';return}
+ if(m.practica){$('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(m.name)} · Práctica</h2></div>
+  <p class="muted">Modo práctica: se repite el mismo stage y se guardan todas las reps. Tocá <b>Informe</b> para el detalle de cada tirador. ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}.</p>
+  ${practiceDashboard(m)}`;return}
  const prac=(m.mode||'practica')==='practica';
  const present=[...new Set(D.runs.filter(r=>r.matchId===m.id).map(r=>SH(r.shooterId)?.div||r.div))].sort((a,b)=>DIVS.indexOf(a)-DIVS.indexOf(b));
  const divs=S.div?[S.div]:prac?['']:present;
@@ -734,6 +779,8 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const ACT={
  nav:b=>{S.view=b.dataset.v;render();scrollTo(0,0)},
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
+ report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
+ printReport:()=>window.print(),
  catHelp:()=>{const d=$('#catDlg');$('#chMatch').value=M()?.date||today();$('#chDob').value='';$('#chUse').disabled=true;$('#chOut').textContent='Completá los datos y te sugiero la categoría.';let sug=null;
   const recalc=()=>{const dob=$('#chDob').value;if(!dob){sug=null;$('#chUse').disabled=true;$('#chOut').textContent='Completá la fecha de nacimiento.';return}
    sug=suggestCat($('#chSex').value,dob,$('#chMatch').value||today());
@@ -769,13 +816,14 @@ const ACT={
  outShooter:b=>{const m=M();m.shooterIds=(m.shooterIds||[]).filter(x=>x!==b.dataset.id);saveMatch();render()},
  shuffle:()=>{const a=M().shooterIds;for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}saveMatch();render();toast('Orden sorteado')},
  resetStr:()=>{simT.forEach(clearTimeout);live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
+ undoRun:async()=>{const last=[...D.runs].sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
  saveRun:async()=>{
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
   if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
   const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
   const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
-  const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id;
+  if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id}
   live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();
   const g=await getGeo();if(g){r.geo=g;if(!m.geo){m.geo=g;Store.put('matches',m)}}
   await Store.put('runs',r);
@@ -801,6 +849,7 @@ const ACT={
 const CH={
  hdrMatch:b=>{S.matchId=b.value;S.stageId=null;S.sel=null;render()},
  mF:b=>{const m=M();m[b.dataset.f]=b.value;saveMatch();render()},
+ mPractica:b=>{const m=M();m.practica=b.checked;saveMatch();render()},
  toggleShooter:b=>{const m=M(),id=b.dataset.id;m.shooterIds=(m.shooterIds||[]).filter(x=>x!==id);if(b.checked)m.shooterIds.push(id);saveMatch()},
  shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
  shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},
