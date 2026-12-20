@@ -1,7 +1,7 @@
 // Service worker: la app funciona sin internet una vez instalada.
-const CACHE = 'timer-ipsc-v28';
+const CACHE = 'timer-ipsc-v29';
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
-const FILES = ['./', 'index.html', 'fonts.css', 'manifest.json',
+const FILES = ['./', 'index.html', 'fonts.css', 'manifest.json', 'qrcode.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2',
   'fonts/barlow-condensed-latin-800-normal.woff2', 'fonts/barlow-latin-400-normal.woff2',

@@ -137,6 +137,9 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
 #toast.on{opacity:1}
 #dlg,#catDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
+#qrDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
+#qrDlg.on{display:grid}#qrDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:360px;width:100%}
+#qrBox svg{width:230px;height:230px;background:#fff;padding:8px;border-radius:8px}
 #gate{position:fixed;inset:0;background:#1d2327;display:grid;place-items:center;z-index:50;padding:16px}
 #gate>div{background:var(--bg);border-radius:16px;padding:26px;max-width:330px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 #gate.ok{display:none}
@@ -179,6 +182,13 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
   <p id="chOut" class="muted" style="margin:2px 0 0">Completá los datos y te sugiero la categoría.</p>
  </div>
  <div class="row" style="margin-top:16px"><button class="pri" id="chUse" disabled>Usar esta categoría</button><button id="chCancel">Cancelar</button></div></div></div>
+<div id="qrDlg"><div style="text-align:center">
+ <p style="font-weight:800;font-size:17px;margin:0 0 2px">QR de <span id="qrName"></span></p>
+ <p class="muted" style="margin:0 0 12px">El tirador lo escanea con la cámara del celular para ver sus estadísticas.</p>
+ <div id="qrBox" style="display:flex;justify-content:center"></div>
+ <input id="qrUrl" readonly style="width:100%;margin-top:10px;font-size:11px;text-align:center">
+ <div class="row" style="margin-top:12px;justify-content:center"><button data-act="copyQr">Copiar link</button><button class="pri" data-act="closeQr">Cerrar</button></div>
+</div></div>
 <div id="gate"><div>
  <p style="font-weight:800;font-size:20px;margin:0">Timer <span style="color:var(--acc)">IPSC</span></p>
  <p class="muted" style="margin:2px 0 16px">Tiro Federal de Campana · ingresá el código de acceso</p>
@@ -187,6 +197,7 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
  <p id="gateErr" style="color:#c62828;font-weight:600;margin:10px 0 0;min-height:18px;text-align:center"></p>
 </div></div>
 
+<script src="qrcode.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -296,6 +307,37 @@ const autoSupported=()=>'showSaveFilePicker' in window;
 const autoSnapshot=()=>JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),shooters:D.shooters,matches:D.matches,runs:D.runs,stages:D.stages},null,1);
 async function autoSave(){if(!autoHandle)return;try{const w=await autoHandle.createWritable();await w.write(autoSnapshot());await w.close()}catch(e){autoHandle=null;toast('Se desvinculó el archivo de auto-guardado')}}
 function autoSaveSoon(){if(!autoHandle)return;clearTimeout(autoTimer);autoTimer=setTimeout(autoSave,800)}
+/* ---------- nube (Netlify Blobs): sube cuando hay internet; el tirador ve lo suyo por QR ---------- */
+const tok=()=>crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):(uid()+uid()+uid());
+const cloudCfg=()=>({base:(localStorage.getItem('timeripsc_cloudbase')||'').replace(/\/+$/,''),key:localStorage.getItem('timeripsc_upkey')||''});
+const statOut=st=>st?{reps:st.n,bestHF:st.bestHF,avgHF:st.avgHF,bestTime:st.bestTime,avgTime:st.avgTime,bestFirst:st.bestFirst}:{};
+function buildCloudPayload(){const shooters=[],matches=[],mdone={};
+ for(const s of D.shooters){if(!s.share)continue;if(!s.token)s.token=tok();
+  const mids=[...new Set(D.runs.filter(r=>r.shooterId===s.id).map(r=>r.matchId))];
+  const sMatches=mids.map(mid=>{const m=D.matches.find(x=>x.id===mid);if(!m)return null;if(!m.mtoken)m.mtoken=tok();const st=shooterStats(s.id,mid);
+    return{matchId:mid,mtoken:m.mtoken,matchName:m.name,date:m.date,place:m.place||'',current:mid===S.matchId,stats:statOut(st),
+     runs:(st?st.runs:[]).map(r=>({stageName:r.stageName,time:r.time,points:r.points,hf:r.hf,tot:r.tot,shots:r.shots||[],cond:r.cond||''}))}}).filter(Boolean);
+  shooters.push({token:s.token,name:s.name,div:s.div,pf:s.pf,cat:catOf(s),general:statOut(shooterStats(s.id,null)),matches:sMatches});
+  for(const sm of sMatches){if(mdone[sm.matchId])continue;mdone[sm.matchId]=1;const m=D.matches.find(x=>x.id===sm.matchId);const R=results(m,'','');
+   matches.push({mtoken:m.mtoken,matchId:m.id,name:m.name,date:m.date,place:m.place||'',ranking:R.ov.map(o=>({pos:o.pos,name:o.name,div:o.div,cat:catOf(SH(o.sid)),pts:o.pts,pct:o.pct})),
+    stages:R.stages.map(({st,rows})=>({name:st.name,rows:rows.map(x=>({pos:x.pos,name:x.nm,time:x.r.time,hf:x.r.hf,pct:x.pct}))}))});}}
+ for(const s of D.shooters)if(s.share&&s.token)Store.put('shooters',s);
+ for(const m of D.matches)if(m.mtoken)Store.put('matches',m);
+ return{shooters,matches};}
+let cloudBusy=false;
+async function cloudSync(manual){const{base,key}=cloudCfg();
+ if(!base||!key){if(manual)toast('Configurá la nube en Ayuda → Nube (URL + clave)');return}
+ if(!navigator.onLine){if(manual)toast('Sin internet: se subirá solo al reconectar');return}
+ if(cloudBusy)return;cloudBusy=true;
+ try{const payload=buildCloudPayload();
+  if(!payload.shooters.length){if(manual)toast('Marcá "Compartir" en los tiradores que quieras subir');localStorage.removeItem('timeripsc_clouddirty');return}
+  const r=await fetch(base+'/.netlify/functions/subir',{method:'POST',headers:{'content-type':'application/json','x-upkey':key},body:JSON.stringify(payload)});
+  if(r.ok){localStorage.removeItem('timeripsc_clouddirty');if(manual)toast('Subido a la nube ✓')}
+  else if(r.status===401){if(manual)toast('Clave de subida incorrecta')}
+  else{if(manual)toast('Error al subir ('+r.status+')')}
+ }catch(e){if(manual)toast('No se pudo subir (revisá internet/URL)')}finally{cloudBusy=false}}
+function cloudMark(){const{base,key}=cloudCfg();if(!base||!key)return;localStorage.setItem('timeripsc_clouddirty','1');cloudSync()}
+addEventListener('online',()=>{if(localStorage.getItem('timeripsc_clouddirty'))cloudSync()});
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
 let sc={};
@@ -397,7 +439,7 @@ function vShooters(){
   <button class="pri">Agregar</button></form>
  <p class="muted">Production, Production Optics y Optics puntúan solo Minor. Categorías según el reglamento IPSC: Lady y Lady Senior son para mujeres; las de edad se cuentan al primer día del match. Si no corresponde ninguna, dejá General.</p>
  <p class="muted">El WhatsApp va con código de área sin 0 ni 15 (ej.: 11 2345 6789). Se completa solo el +54 9 de Argentina; para otro país poné el número entero con +.</p>
- ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><span class="row">${D.runs.some(r=>r.shooterId===s.id)?`<button class="sm" data-act="shooterProgress" data-id="${esc(s.id)}">Progreso</button>`:''}<button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
+ ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th>Online</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td style="text-align:center"><input type="checkbox" data-ch="shShare" data-id="${esc(s.id)}" ${s.share?'checked':''} style="width:auto" title="Compartir online (el tirador ve lo suyo por QR)"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><span class="row">${s.share?`<button class="sm" data-act="showQr" data-id="${esc(s.id)}">QR</button>`:''}${D.runs.some(r=>r.shooterId===s.id)?`<button class="sm" data-act="shooterProgress" data-id="${esc(s.id)}">Progreso</button>`:''}<button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
 }
 
 /* ---------- dibujo de stage ---------- */
@@ -746,7 +788,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v20';
+const APP_VER='v29';
 function vHelp(){
  $('#view').innerHTML=`<h2>Ayuda</h2>
  <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
@@ -755,6 +797,11 @@ function vHelp(){
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">🔄 Actualizar app</h3>
   <p class="muted">Versión instalada: <b>${APP_VER}</b>. Si ves algo viejo o faltan funciones nuevas, tocá actualizar (necesita internet un momento). Se vuelve a abrir con la última versión.</p>
   <button class="pri" data-act="updateApp">Buscar actualización</button></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">☁️ Nube (QR por tirador)</h3>
+  <p class="muted">Cuando hay internet, sube las estadísticas. Cada tirador marcado como <b>Compartir</b> (en Tiradores) tiene un <b>QR</b> para ver lo suyo. Configurá una vez:</p>
+  <label>Dirección del sitio (Netlify)<input data-ch="cloudBase" value="${esc(localStorage.getItem('timeripsc_cloudbase')||'')}" placeholder="https://tu-sitio.netlify.app"></label>
+  <label style="margin-top:8px">Clave de subida (UPLOAD_KEY)<input data-ch="cloudKey" type="password" value="${esc(localStorage.getItem('timeripsc_upkey')||'')}" placeholder="la que pusiste en Netlify"></label>
+  <div class="row" style="margin-top:10px"><button class="pri" data-act="cloudUp">Subir a la nube ahora</button><span class="muted" style="align-self:center">${navigator.onLine?'Con internet':'Sin internet (sube al reconectar)'}${localStorage.getItem('timeripsc_clouddirty')?' · hay cambios sin subir':''}</span></div></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">¿Cómo se puntúa?</h3>${scoreHelp()}</div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Conectar el timer</h3>
   <p class="muted">Android: Chrome, Bluetooth y Ubicación activados. iPhone: navegador <b>Bluefy</b>. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Si se corta, la app se reconecta sola; el timer no reenvía pasadas viejas (usá <b>Tiempo manual</b> si hace falta). Un timer conecta a un solo equipo a la vez.</p></div>
@@ -828,6 +875,7 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const ACT={
  nav:b=>{S.view=b.dataset.v;render();scrollTo(0,0)},
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
+ cloudUp:()=>cloudSync(true),
  report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
  podium:()=>{S.view='podium';render();scrollTo(0,0)},
  printReport:()=>window.print(),
@@ -878,18 +926,21 @@ const ACT={
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
   if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
   const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
-  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||''});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();return}
+  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||''});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();cloudMark();return}
   const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||'',createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
   if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id}
   live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();
   const g=await getGeo();if(g){r.geo=g;if(!m.geo){m.geo=g;Store.put('matches',m)}}
-  await Store.put('runs',r);
+  await Store.put('runs',r);cloudMark();
  },
  delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
  editRun:b=>{const r=D.runs.find(x=>x.id===b.dataset.id);if(!r)return;S.matchId=r.matchId;S.stageId=r.stageId;S.shooterId=r.shooterId;S.editId=r.id;sc=JSON.parse(JSON.stringify(r.scoring||{}));if(r.shots&&r.shots.length){live={shots:[...r.shots],state:'done',src:r.src||'timer'};manualT=''}else{live={shots:[],state:'idle',src:'manual'};manualT=String(r.time)}obsT=r.obs||'';S.view='shoot';render();scrollTo(0,0);toast('Editando la pasada de '+r.shooterName)},
  cancelEdit:()=>{S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render()},
  shooterProgress:b=>{S.hShooter=b.dataset.id;S.view='history';render();scrollTo(0,0)},
+ showQr:b=>{const s=SH(b.dataset.id),{base}=cloudCfg();if(!base){toast('Primero configurá la URL de la nube en Ayuda → Nube');return}if(!s.token){s.token=tok();Store.put('shooters',s)}const url=base+'/tirador.html?t='+s.token;$('#qrName').textContent=s.name;$('#qrUrl').value=url;const box=$('#qrBox');try{const qr=qrcode(0,'M');qr.addData(url);qr.make();box.innerHTML=qr.createSvgTag({cellSize:5,margin:2})}catch(e){box.textContent='(no se pudo generar el QR)'}$('#qrDlg').classList.add('on')},
+ copyQr:async()=>{try{await navigator.clipboard.writeText($('#qrUrl').value);toast('Link copiado')}catch(e){$('#qrUrl').select();toast('Seleccioná y copiá')}},
+ closeQr:()=>$('#qrDlg').classList.remove('on'),
  expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
  autoFile:async()=>{if(autoHandle){autoHandle=null;toast('Auto-guardado desactivado');render();return}
   if(!autoSupported()){toast('Este navegador no permite auto-guardar a archivo (sí en PC o Android con Chrome)');return}
@@ -913,6 +964,9 @@ const CH={
  mPractica:b=>{const m=M();m.practica=b.checked;saveMatch();render()},
  toggleShooter:b=>{const m=M(),id=b.dataset.id;m.shooterIds=(m.shooterIds||[]).filter(x=>x!==id);if(b.checked)m.shooterIds.push(id);saveMatch()},
  shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
+ shShare:b=>{const s=SH(b.dataset.id);s.share=b.checked;if(s.share&&!s.token)s.token=tok();Store.put('shooters',s);if(s.share)cloudMark();render()},
+ cloudBase:b=>{localStorage.setItem('timeripsc_cloudbase',b.value.trim())},
+ cloudKey:b=>{localStorage.setItem('timeripsc_upkey',b.value.trim())},
  shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},
  pickStage:b=>{S.stageId=b.value;S.sel=null;sc={};render()},
  pickShooter:b=>{S.shooterId=b.value;vScore()},
@@ -949,6 +1003,7 @@ async function start(h){
  render();await Store.init();
  for(const c of['shooters','matches','runs','stages'])try{D[c]=await Store.load(c)}catch(e){toast('No se pudieron leer los datos')}
  ready=true;if(!M())S.matchId=sortedMatches()[0]?.id||null;render();
+ if(localStorage.getItem('timeripsc_clouddirty')&&navigator.onLine)setTimeout(()=>cloudSync(),1500);
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
