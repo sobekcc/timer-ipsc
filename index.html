@@ -548,6 +548,8 @@ function vTimer(){
  <div class="sub"><span>Primer disparo <b>${sh.length?f2(sh[0]/1000):'–'}</b></span><span>Último split <b>${sh.length>1?f2((sh.at(-1)-sh.at(-2))/1000):'–'}</b></span>${manualT?'<span>Tiempo manual</span>':''}</div>
  <div class="shots">${sh.map((t,i)=>`<span>${i+1}: ${f2(t/1000)}${i?`<i>+${f2((t-sh[i-1])/1000)}</i>`:''}</span>`).join('')}</div>`;
 }
+const totInner=(c,t,hf)=>`<div>Tiempo<b>${f2(t)}</b></div><div>Puntos<b>${c.pts}</b></div><div class="hf">Hit factor<b>${hf.toFixed(4)}</b></div><div>A / C / D<b>${c.A}/${c.C}/${c.D}</b></div><div>Metal<b>${c.SH}</b></div><div>Miss / NS / S.e.<b>${c.M}/${c.NS}/${c.FE}</b></div>`;
+function updateTotals(){const st=ST(),sh=SH(S.shooterId),el=$('#scp .tot');if(!st||!el)return;const t=curTime(),c=calc(st,sc,sh?.pf||'Minor'),hf=t>0?c.pts/t:0;el.innerHTML=totInner(c,t,hf)}
 function vScore(){
  const p=$('#scp'),st=ST(),sh=SH(S.shooterId);if(!p)return;
  if(!st){p.innerHTML='<p class="muted">Sin stage.</p>';return}
@@ -560,7 +562,7 @@ function vScore(){
   else{ctl=`<div class="hit"><button class="${v!==false?'on':''}" data-act="steel" data-e="${esc(e.id)}" data-v="1">Cayó</button><button class="${v===false?'on m':''}" data-act="steel" data-e="${esc(e.id)}" data-v="0">Miss</button></div>`}
   return`<div class="srow" id="row-${esc(e.id)}"><div class="tg">${esc(e.label||'—')}<small>${esc(e.t==='steel'&&e.name?e.name:T[e.t].n)}</small></div>${ctl}</div>`}).join('');
  p.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Puntuación</h3><span class="muted">${(()=>{const ids=(M()?.shooterIds||[]).filter(SH),i=ids.indexOf(S.shooterId);return sh?`Turno ${i+1} de ${ids.length} · ${esc(sh.name)} · ${esc(sh.pf)}`:'Sin tirador'})()}</span></div>
- <div class="tot"><div>Tiempo<b>${f2(t)}</b></div><div>Puntos<b>${c.pts}</b></div><div class="hf">Hit factor<b>${hf.toFixed(4)}</b></div><div>A / C / D<b>${c.A}/${c.C}/${c.D}</b></div><div>Metal<b>${c.SH}</b></div><div>Miss / NS / S.e.<b>${c.M}/${c.NS}/${c.FE}</b></div></div>
+ <div class="tot">${totInner(c,t,hf)}</div>
  ${noTime?`<div class="notime">⏱ Falta el tiempo — iniciá la pasada con el timer o cargá el tiempo a mano para poder marcar los tantos.</div>`:''}
  <div class="scbody${noTime?' off':''}">
  ${rows}
@@ -633,7 +635,7 @@ function vResults(){
  const block=div=>{const R=results(m,div,S.cat);
   const stg=R.stages.map(({st,max,rows})=>`<h3>${esc(st.name)} <span class="muted">· ${max} pts máx.</span></h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th>${div?'':'<th>División</th>'}<th class="n">Tiempo</th><th class="n">Puntos</th><th class="n">HF</th><th class="n">Pts stage</th><th class="n">%</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.pos}</td><td>${esc(x.nm)}</td>${div?'':`<td>${esc(SH(x.r.shooterId)?.div||x.r.div)}</td>`}<td class="n">${f2(x.r.time)}</td><td class="n">${x.r.points}</td><td class="n">${x.r.hf.toFixed(4)}</td><td class="n">${x.sp.toFixed(4)}</td><td class="n">${x.pct.toFixed(2)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas en esta stage.</p>'}`).join('');
   return `<section style="margin-top:22px"><h2 style="border-bottom:4px solid var(--acc);padding-bottom:6px">${div?esc(div):'Práctica · todos juntos'}${esc(catL)}</h2>
-  <h3>General</h3>${R.ov.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th>División</th><th>Categoría</th><th class="n">Stages</th><th class="n">Puntos</th><th class="n">%</th><th></th></tr></thead><tbody>${R.ov.map(o=>`<tr><td>${o.pos}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.div)}</td><td>${esc(catOf(SH(o.sid)))}</td><td class="n">${o.n}</td><td class="n">${o.pts.toFixed(4)}</td><td class="n">${o.pct.toFixed(2)}%</td><td><button class="sm" data-act="share" data-id="${esc(o.sid)}">Enviar resultado</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas para este filtro.</p>'}${stg}</section>`};
+  <h3>General</h3>${R.ov.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Tirador</th><th>División</th><th>Categoría</th><th class="n">Stages</th><th class="n">Puntos</th><th class="n">%</th><th></th></tr></thead><tbody>${R.ov.map(o=>`<tr><td>${o.pos}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.div)}</td><td>${esc(catOf(SH(o.sid)))}</td><td class="n">${o.n}</td><td class="n">${o.pts.toFixed(4)}</td><td class="n">${o.pct.toFixed(2)}%</td><td class="row"><button class="sm" data-act="report" data-id="${esc(o.sid)}">Informe</button><button class="sm" data-act="share" data-id="${esc(o.sid)}">Enviar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin pasadas para este filtro.</p>'}${stg}</section>`};
  $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(m.name)}</h2>
  <div class="row"><label>División<select data-ch="resDiv">${opts([['',prac?'Todas juntas (práctica)':'Cada división por separado'],...DIVS.map(d=>[d,d])],S.div)}</select></label>
  <label>Categoría<select data-ch="resCat">${opts([['','Todas'],...CATS.slice(1)],S.cat||'')}</select></label></div></div>
@@ -831,11 +833,11 @@ const ACT={
  dupEl:()=>{const st=ST(),e=st.els.find(x=>x.id===S.sel),c={...e,id:uid(),x:Math.min(st.w,e.x+1),label:e.label?nextLabel(st,e.t):''};st.els.push(c);S.sel=c.id;saveMatch();redrawMap();vProps()},
  delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
  delPhoto:()=>{const st=ST();if(st){delete st.photo;saveMatch();render()}},
- hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;vScore();redrawScoreMap()},
+ hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;b.parentElement.querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.z===a[i]));updateTotals();redrawScoreMap()},
  fte:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc['fte_'+e]=!sc['fte_'+e];if(sc['fte_'+e])sc[e]=[];vScore()},
- ns:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc[e]=Math.min(2,Math.max(0,(sc[e]||0)+ +b.dataset.d));vScore()},
- steel:b=>{if(!(curTime()>0))return;sc[b.dataset.e]=b.dataset.v==='1';vScore()},
- pe:b=>{if(!(curTime()>0))return;sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);vScore()},
+ ns:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc[e]=Math.min(2,Math.max(0,(sc[e]||0)+ +b.dataset.d));const bEl=b.parentElement.querySelector('b');if(bEl)bEl.textContent=sc[e]||0;updateTotals()},
+ steel:b=>{if(!(curTime()>0))return;const e=b.dataset.e,cayo=b.dataset.v==='1';sc[e]=cayo;const grp=b.closest('.hit');if(grp)grp.querySelectorAll('button').forEach(btn=>{const c1=btn.dataset.v==='1';btn.className=(c1===cayo)?(c1?'on':'on m'):''});updateTotals();redrawScoreMap()},
+ pe:b=>{if(!(curTime()>0))return;sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);const bEl=b.parentElement.querySelector('b');if(bEl)bEl.textContent=sc._pe||0;updateTotals()},
  sim:simulate,
  share:b=>openShare(b.dataset.id),
  shareClose:()=>$('#shr').classList.remove('on'),
@@ -846,13 +848,13 @@ const ACT={
  outShooter:b=>{const m=M();m.shooterIds=(m.shooterIds||[]).filter(x=>x!==b.dataset.id);saveMatch();render()},
  shuffle:()=>{const a=M().shooterIds;for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}saveMatch();render();toast('Orden sorteado')},
  resetStr:()=>{simT.forEach(clearTimeout);live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
- undoRun:async()=>{const last=[...D.runs].sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
+ undoRun:async()=>{const m=M();const last=[...D.runs].filter(r=>!m||r.matchId===m.id).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer en este match');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
  saveRun:async()=>{
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
   if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
   const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
-  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();return}
-  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,createdAt:new Date().toISOString(),geo:null};
+  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||''});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();return}
+  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||'',createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
   if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id}
   live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();
@@ -868,8 +870,8 @@ const ACT={
   if(!autoSupported()){toast('Este navegador no permite auto-guardar a archivo (sí en PC o Android con Chrome)');return}
   try{autoHandle=await window.showSaveFilePicker({suggestedName:'timer-ipsc.json',types:[{description:'Copia de seguridad JSON',accept:{'application/json':['.json']}}]});await autoSave();toast('Auto-guardado activado: se escribe solo en el archivo');render()}
   catch(e){if(e.name!=='AbortError')toast('No se pudo activar el auto-guardado')}},
- expCsv:()=>{const h=['fecha_hora','match','stage','tirador','division','factor','categoria','tiempo','puntos','hf','A','C','D','metal','miss','ns','pe','lat','lng','origen','disparos','observaciones'];
-  const rows=D.runs.map(r=>[fmtDT(r.createdAt),r.matchName,r.stageName,r.shooterName,r.div,r.pf,r.cat||'Overall',r.time,r.points,r.hf,r.tot.A,r.tot.C,r.tot.D,r.tot.SH,r.tot.M,r.tot.NS,r.tot.PE,r.geo?.lat??'',r.geo?.lng??'',r.src,(r.shots||[]).map(t=>f2(t/1000)).join(' '),r.obs||'']);
+ expCsv:()=>{const h=['fecha_hora','match','stage','condicion','tirador','division','factor','categoria','tiempo','puntos','hf','A','C','D','metal','miss','ns','pe','no_encarado','lat','lng','origen','disparos','observaciones'];
+  const rows=D.runs.map(r=>[fmtDT(r.createdAt),r.matchName,r.stageName,r.cond||'',r.shooterName,r.div,r.pf,r.cat||'Overall',r.time,r.points,r.hf,r.tot.A,r.tot.C,r.tot.D,r.tot.SH,r.tot.M,r.tot.NS,r.tot.PE,r.tot.FE??0,r.geo?.lat??'',r.geo?.lng??'',r.src,(r.shots||[]).map(t=>f2(t/1000)).join(' '),r.obs||'']);
   offerFile('timer-ipsc-'+today()+'.csv','\ufeff'+[h,...rows].map(x=>x.map(csvq).join(',')).join('\n'),'text/csv')},
  demo:async()=>{
   const sh=[['Martín Gómez','Production','Minor','Overall'],['Lucía Fernández','Standard','Major','Lady'],['Diego Romero','Production Optics','Minor','Senior']].map(([name,div,pf,cat])=>({id:uid(),name:name+' (ejemplo)',div,pf,cat}));
@@ -892,7 +894,7 @@ const CH={
  stF:b=>{const st=ST();st[b.dataset.f]=Math.max(5,Math.min(60,Math.round(+b.value)||16));saveMatch();render()},
  stCond:b=>{const st=ST();st.cond=b.value;saveMatch();render()},
  stWsb:b=>{const st=ST();if(st){st.wsb=b.value;saveMatch()}},
- stPhoto:async b=>{const f=b.files?.[0];if(!f)return;try{const st=ST();st.photo=await fileToResizedDataURL(f,1100,.72);saveMatch();render()}catch(e){toast('No se pudo cargar la foto')}},
+ stPhoto:async b=>{const f=b.files?.[0];if(!f)return;try{const st=ST();st.photo=await fileToResizedDataURL(f,900,.6);saveMatch();render()}catch(e){toast('No se pudo cargar la foto')}},
  elF:b=>{const e=ST().els.find(x=>x.id===S.sel),f=b.dataset.f;e[f]=f==='hits'||f==='r'?+b.value:f==='len'?Math.max(.3,+b.value||1):b.value;saveMatch();redrawMap();if(f!=='r')vProps();else $('#rotv').textContent=e.r+'°'},
  runObs:b=>{obsT=b.value},
  manT:b=>{manualT=b.value.trim();vTimer();vScore()},
