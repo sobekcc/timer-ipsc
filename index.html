@@ -204,6 +204,7 @@ async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEn
  setTimeout(()=>inp.focus(),120);
 })();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const cloneStage=(src,name)=>({id:uid(),name:name||src.name,w:src.w,h:src.h,cond:src.cond||'',wsb:src.wsb||'',photo:src.photo||'',els:(src.els||[]).map(e=>({...e,id:uid()}))});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const fmtDT=iso=>{try{return new Date(iso).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}catch(e){return iso}};
@@ -288,11 +289,11 @@ const ICON={
 const iconSvg=t=>`<svg viewBox="-.6 -.6 1.2 1.2" aria-hidden="true">${ICON[t]({len:1.1})}</svg>`;
 
 /* ---------- datos y almacenamiento ---------- */
-let D={shooters:[],matches:[],runs:[]};
+let D={shooters:[],matches:[],runs:[],stages:[]};
 /* ---------- auto-guardado a un archivo (File System Access: PC/Android con Chrome) ---------- */
 let autoHandle=null,autoTimer=null;
 const autoSupported=()=>'showSaveFilePicker' in window;
-const autoSnapshot=()=>JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),shooters:D.shooters,matches:D.matches,runs:D.runs},null,1);
+const autoSnapshot=()=>JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),shooters:D.shooters,matches:D.matches,runs:D.runs,stages:D.stages},null,1);
 async function autoSave(){if(!autoHandle)return;try{const w=await autoHandle.createWritable();await w.write(autoSnapshot());await w.close()}catch(e){autoHandle=null;toast('Se desvinculó el archivo de auto-guardado')}}
 function autoSaveSoon(){if(!autoHandle)return;clearTimeout(autoTimer);autoTimer=setTimeout(autoSave,800)}
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
@@ -369,6 +370,8 @@ function vMatches(){
   <h3>Stages</h3>
   <div class="list">${m.stages.map(s=>`<div class="item" style="cursor:default"><span><b>${esc(s.name)}</b><br><span class="muted">${minRounds(s)} disparos mín. · ${stageMax(s)} pts máx.</span></span><span class="row"><button class="sm" data-act="editStage" data-id="${esc(s.id)}">Dibujar</button><button class="sm ghost" data-act="delStage" data-id="${esc(s.id)}">Borrar</button></span></div>`).join('')||'<p class="muted">Sin stages todavía.</p>'}</div>
   <form class="row" data-sub="addStage" style="margin-top:10px"><label style="flex:1">Nueva stage<input id="nsName" placeholder="Stage ${m.stages.length+1}"></label><button>Agregar stage</button></form>
+  ${(D.stages||[]).length?`<details style="margin-top:10px"><summary>📚 Biblioteca de stages (${D.stages.length}) — reusar dibujos guardados</summary>
+   <div class="list" style="margin-top:8px">${D.stages.map(t=>`<div class="item" style="cursor:default"><span><b>${esc(t.name)}</b><br><span class="muted">${t.w}×${t.h} m · ${(t.els||[]).length} piezas${t.photo?' · con foto':''}${t.cond?' · Cond. '+t.cond:''}</span></span><span class="row"><button class="sm" data-act="addTpl" data-id="${esc(t.id)}">Agregar a este match</button><button class="sm ghost" data-act="delTpl" data-id="${esc(t.id)}">Borrar</button></span></div>`).join('')}</div></details>`:'<p class="muted" style="margin-top:6px">Tip: dentro de una stage (Dibujar) podés tocar <b>💾 Guardar en biblioteca</b> para reusar el dibujo otro día.</p>'}
   <div class="row" style="justify-content:space-between;align-items:center"><h3>Orden de tiro</h3>${(m.shooterIds||[]).length>1?'<button class="sm" data-act="shuffle">Sortear orden</button>':''}</div>
   ${(()=>{const ids=(m.shooterIds||[]).filter(SH),out=D.shooters.filter(s=>!ids.includes(s.id));
    return (ids.length?`<div class="list">${ids.map((id,i)=>{const s=SH(id);return`<div class="item" style="cursor:default"><span><b>${i+1}. ${esc(s.name)}</b> <span class="muted">${esc(s.div)} · ${esc(s.pf)}${catOf(s)!=='Overall'?' · '+esc(s.cat):''}</span></span><span class="row"><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="-1" aria-label="Subir"${i?'':' disabled'}>▲</button><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="1" aria-label="Bajar"${i<ids.length-1?'':' disabled'}>▼</button><button class="sm ghost" data-act="outShooter" data-id="${esc(id)}">Quitar</button></span></div>`}).join('')}</div>`:'<p class="muted">Todavía no hay participantes.</p>')
@@ -429,7 +432,8 @@ function vStage(){
  <div class="row"><label>Stage<select data-ch="pickStage">${opts(m.stages.map(s=>[s.id,s.name]),st.id)}</select></label>
  <label style="width:90px">Ancho m<input type="number" min="5" max="60" data-ch="stF" data-f="w" value="${st.w}"></label>
  <label style="width:90px">Largo m<input type="number" min="5" max="60" data-ch="stF" data-f="h" value="${st.h}"></label>
- <label style="width:160px">Condición de inicio<select data-ch="stCond"><option value="">Sin especificar</option>${['1','2','3'].map(c=>`<option value="${c}"${(st.cond||'')===c?' selected':''}>Condición ${c}</option>`).join('')}</select></label></div></div>
+ <label style="width:160px">Condición de inicio<select data-ch="stCond"><option value="">Sin especificar</option>${['1','2','3'].map(c=>`<option value="${c}"${(st.cond||'')===c?' selected':''}>Condición ${c}</option>`).join('')}</select></label>
+ <button class="sm" data-act="saveTemplate" style="align-self:end" title="Guardar este dibujo para reusarlo en otro match/día">💾 Guardar en biblioteca</button></div></div>
  ${st.cond?`<p class="muted" style="margin:-2px 0 10px"><b>Condición ${st.cond} de inicio:</b> ${CONDS[st.cond]}</p>`:''}
  <div class="ed">
   <div class="pal">${GROUPS.map(([g,ts])=>`<h4>${g}</h4>${ts.map(t=>`<button class="sm" data-act="addEl" data-t="${t}">${iconSvg(t)}${T[t].n}</button>`).join('')}`).join('')}</div>
@@ -781,6 +785,9 @@ const ACT={
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
  report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
  printReport:()=>window.print(),
+ saveTemplate:()=>{const st=ST();if(!st){toast('Abrí una stage primero');return}const t=cloneStage(st,st.name);D.stages.push(t);Store.put('stages',t);toast('Guardada en la biblioteca: '+t.name);render()},
+ addTpl:b=>{const m=M(),t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!m||!t)return;const s=cloneStage(t,t.name);m.stages.push(s);saveMatch();toast('Stage agregada: '+s.name);render()},
+ delTpl:async b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!t)return;if(!await ask('¿Borrar "'+t.name+'" de la biblioteca? No afecta los matches que ya la usan.'))return;D.stages=D.stages.filter(x=>x!==t);Store.del('stages',t.id);render()},
  catHelp:()=>{const d=$('#catDlg');$('#chMatch').value=M()?.date||today();$('#chDob').value='';$('#chUse').disabled=true;$('#chOut').textContent='Completá los datos y te sugiero la categoría.';let sug=null;
   const recalc=()=>{const dob=$('#chDob').value;if(!dob){sug=null;$('#chUse').disabled=true;$('#chOut').textContent='Completá la fecha de nacimiento.';return}
    sug=suggestCat($('#chSex').value,dob,$('#chMatch').value||today());
@@ -865,7 +872,7 @@ const CH={
  resDiv:b=>{S.div=b.value;render()},
  resCat:b=>{S.cat=b.value;render()},
  hShooter:b=>{S.hShooter=b.value;render()},
- impJson:async b=>{const f=b.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const c of['shooters','matches','runs'])for(const o of j[c]||[]){if(!o?.id)continue;const i=D[c].findIndex(x=>x.id===o.id);if(i>=0)D[c][i]=o;else D[c].push(o);await Store.put(c,o);n++}toast(n+' registros importados');if(!S.matchId)S.matchId=sortedMatches()[0]?.id||null;render()}catch(e){toast('Archivo no válido')}}
+ impJson:async b=>{const f=b.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const c of['shooters','matches','runs','stages'])for(const o of j[c]||[]){if(!o?.id)continue;const i=(D[c]=D[c]||[]).findIndex(x=>x.id===o.id);if(i>=0)D[c][i]=o;else D[c].push(o);await Store.put(c,o);n++}toast(n+' registros importados');if(!S.matchId)S.matchId=sortedMatches()[0]?.id||null;render()}catch(e){toast('Archivo no válido')}}
 };
 const SUB={
  newMatch:()=>{const m={id:uid(),name:$('#nmName').value.trim()||'Práctica',date:$('#nmDate').value||today(),place:'',mode:'practica',stages:[],shooterIds:D.shooters.map(s=>s.id),createdAt:new Date().toISOString(),geo:null};D.matches.push(m);S.matchId=m.id;S.stageId=null;Store.put('matches',m);render();getGeo().then(g=>{if(g){m.geo=g;Store.put('matches',m);if(S.view==='matches')render()}})},
@@ -884,7 +891,7 @@ addEventListener('online',()=>toast('Volvió internet'));addEventListener('offli
 async function start(h){
  if(h?.S){Object.assign(S,h.S);live=h.live||live;sc=h.sc||{};manualT=h.manualT||'';obsT=h.obsT||''}
  render();await Store.init();
- for(const c of['shooters','matches','runs'])try{D[c]=await Store.load(c)}catch(e){toast('No se pudieron leer los datos')}
+ for(const c of['shooters','matches','runs','stages'])try{D[c]=await Store.load(c)}catch(e){toast('No se pudieron leer los datos')}
  ready=true;if(!M())S.matchId=sortedMatches()[0]?.id||null;render();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
