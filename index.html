@@ -80,7 +80,7 @@ nav button.on{color:#fff;border-bottom-color:var(--acc)}
 <style>
 main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 .two{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
-@media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}}
 .card{background:var(--panel);border-radius:14px;padding:16px}
 .list{display:grid;gap:8px}
 .item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;width:100%;min-height:56px}
@@ -117,13 +117,13 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 .shots span i{font-style:normal;color:#ff9d7f;margin-left:6px}
 .state{display:inline-block;padding:3px 10px;border-radius:99px;background:#2a3238;font-weight:600;font-size:14px}
 .state.run{background:var(--acc)}
-.srow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
 .srow.flash{background:color-mix(in srgb,var(--acc) 18%,transparent)}
 .srow .tg{font-family:"Barlow Condensed";font-size:24px;font-weight:700}
 .srow .tg small{display:block;font:500 12px Barlow;color:var(--mute)}
-.hits{display:flex;flex-wrap:wrap;gap:12px}
-.hit{display:flex;gap:3px}
-.hit button{min-width:46px;padding:0 6px}
+.hits{display:flex;flex-wrap:wrap;gap:14px}
+.hit{display:flex;gap:4px}
+.hit button{min-width:58px;padding:11px 10px;font-size:17px;font-weight:700}
 .hit button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .hit button.on.m{background:var(--bad);border-color:var(--bad);color:#fff}
 .cnt{display:flex;align-items:center;gap:8px}.cnt b{min-width:28px;text-align:center;font-size:20px}
@@ -516,21 +516,25 @@ function vShoot(){
   <label style="flex:1 1 200px">Stage<select data-ch="pickStage">${m.stages.length?opts(m.stages.map(s=>[s.id,s.name]),S.stageId):'<option>Sin stages</option>'}</select></label>
   <label style="flex:1 1 220px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map((s,i)=>[s.id,`${i+1}. ${s.name} · ${s.div} ${s.pf}${catOf(s)!=='Overall'?' · '+s.cat:''}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label></div>
  ${!part.length?'<p class="muted">Marcá los participantes del match en la pestaña Matches.</p>':''}
- <div class="two"><div>
+ <div class="two">
+ <div>
   <div class="timer" id="tp"></div>
-  <div class="row" style="margin-top:12px">
-   <label style="flex:1 1 150px">Tiempo manual (s)<input id="manT" inputmode="decimal" placeholder="Usa el del timer" value="${esc(manualT)}" data-ch="manT"></label>
-   <button data-act="sim">Simular disparos</button><button class="ghost" data-act="resetStr">↺ Reshoot (reiniciar pasada)</button><button class="ghost" data-act="undoRun">Deshacer última guardada</button></div>
-  <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet, con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie de la lista. Después iniciá cada pasada con el botón del timer: los disparos aparecen solos acá. Mantené la pantalla encendida mientras practicás.</p>
-  <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b> al mismo timer (no hace falta volver a elegirlo). <b>Importante:</b> el Special Pie <b>no puede reenviar</b> los disparos de una pasada ya hecha; si el corte fue justo durante una pasada, leé el tiempo en la pantalla del timer y cargalo en <b>Tiempo manual</b>.</p>
-  <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
-  ${st?`<h3>Plano${st.cond?` · Condición ${st.cond} de inicio`:''}</h3>${st.cond?`<p class="muted" style="margin:-4px 0 8px">${CONDS[st.cond]}</p>`:''}${st.wsb?`<div class="card" style="margin:0 0 10px"><b>Ejercicio:</b> <span style="white-space:pre-wrap">${esc(st.wsb)}</span></div>`:''}${drawStage(st,{score:true,id:'smap'})}${st.photo?`<h3>Foto del plano</h3><img src="${st.photo}" alt="Foto del plano" style="max-width:100%;border-radius:10px">`:''}`:''}
- </div>
- <div><div class="card" id="scp"></div>
-  <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="3" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
-  <button class="pri" data-act="saveRun" style="width:100%;margin-top:12px">Guardar pasada</button>
+  <div class="row" style="margin-top:10px">
+   <label style="flex:1 1 140px">Tiempo manual (s)<input id="manT" inputmode="decimal" placeholder="Usa el del timer" value="${esc(manualT)}" data-ch="manT"></label>
+   <button data-act="sim">Simular</button><button class="ghost" data-act="resetStr">↺ Reshoot</button><button class="ghost" data-act="undoRun">Deshacer última</button></div>
+  <div class="card" id="scp" style="margin-top:12px"></div>
+  <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="2" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
+  <button class="pri" data-act="saveRun" style="width:100%;margin-top:10px">Guardar pasada</button>
   <p class="muted">Se guarda con fecha, hora y ubicación GPS.</p></div>
-  ${scoreHelp()}</div></div>`;
+ </div>
+ <div>
+  ${st&&st.wsb?`<div class="card" style="margin-bottom:12px"><b>Ejercicio:</b> <span style="white-space:pre-wrap">${esc(st.wsb)}</span></div>`:''}
+  ${st?`<details open><summary>📐 Plano / croquis${st.cond?` · Condición ${st.cond}`:''}</summary>${st.cond?`<p class="muted" style="margin:6px 0">${CONDS[st.cond]}</p>`:''}${drawStage(st,{score:true,id:'smap'})}${st.photo?`<h3>Foto del plano</h3><img src="${st.photo}" alt="Foto del plano" style="max-width:100%;border-radius:10px">`:''}</details>`:''}
+  <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet (o Bluefy en iPhone), con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Los disparos aparecen solos acá. Mantené la pantalla encendida.</p>
+  <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b>. El Special Pie <b>no reenvía</b> pasadas ya hechas; si el corte fue durante una pasada, cargá el tiempo en <b>Tiempo manual</b>.</p>
+  <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
+  ${scoreHelp()}
+ </div></div>`;
  vTimer();vScore();
  $('#smap')?.addEventListener('click',e=>{const g=e.target.closest('[data-eid]');const r=g&&document.getElementById('row-'+g.dataset.eid);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),900)}});
 }
