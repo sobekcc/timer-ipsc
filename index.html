@@ -397,7 +397,7 @@ function vShooters(){
   <button class="pri">Agregar</button></form>
  <p class="muted">Production, Production Optics y Optics puntúan solo Minor. Categorías según el reglamento IPSC: Lady y Lady Senior son para mujeres; las de edad se cuentan al primer día del match. Si no corresponde ninguna, dejá General.</p>
  <p class="muted">El WhatsApp va con código de área sin 0 ni 15 (ej.: 11 2345 6789). Se completa solo el +54 9 de Argentina; para otro país poné el número entero con +.</p>
- ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
+ ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><span class="row">${D.runs.some(r=>r.shooterId===s.id)?`<button class="sm" data-act="shooterProgress" data-id="${esc(s.id)}">Progreso</button>`:''}<button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
 }
 
 /* ---------- dibujo de stage ---------- */
@@ -605,7 +605,7 @@ function vReport(){
  const sh=SH(sid),nm=sh?.name||st.runs[0].shooterName;
  const hf=st.runs.map(r=>r.hf),first=st.runs.map(r=>r.shots?.length?r.shots[0]/1000:null),split=st.runs.map(r=>{const s=r.shots;return s&&s.length>1?(s[s.length-1]-s[0])/1000/(s.length-1):null});
  const trTxt=st.trend>0.05?'<b style="color:#1f9d55">mejoró ▲</b>':st.trend<-0.05?'<b style="color:#c62828">bajó ▼</b>':'<b>se mantuvo →</b>';
- $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><button class="pri" data-act="printReport">🖨 Imprimir / Guardar PDF</button></div>
+ $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><span class="row" style="gap:8px"><button class="sm" data-act="waReport">WhatsApp</button><button class="sm" data-act="mailReport">Mail</button><button class="pri" data-act="printReport">🖨 Imprimir / PDF</button></span></div>
  <div id="report">
   <div style="background:#1d2327;color:#fff;padding:14px 16px;border-radius:12px"><div style="font-size:22px;font-weight:800;color:#e4572e">Informe del tirador</div><div style="font-size:15px">${esc(nm)} · ${esc(sh?.div||st.runs[0].div)} ${esc(sh?.pf||st.runs[0].pf)}${catOf(sh)!=='Overall'?' · '+esc(catOf(sh)):''}</div><div style="opacity:.85;font-size:12px;margin-top:2px">${esc(m.name)} · ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</div></div>
   <div class="tot" style="margin-top:12px"><div>Reps<b>${st.n}</b></div><div class="hf">Mejor HF<b>${st.bestHF.toFixed(3)}</b></div><div>HF prom<b>${st.avgHF.toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(st.bestTime)}</b></div><div>Tiempo prom<b>${f2(st.avgTime)}</b></div><div>1er disp.<b>${st.bestFirst!=null?f2(st.bestFirst):'–'}</b></div></div>
@@ -642,6 +642,15 @@ function vResults(){
 }
 
 /* ---------- compartir resultados ---------- */
+function reportText(sid,m){const st=shooterStats(sid,m.id);if(!st)return'';const sh=SH(sid),nm=sh?.name||st.runs[0].shooterName;
+ const L=[`*Informe ${nm}* — ${m.name} (${fmtD(m.date)})`,``,
+  `Reps: ${st.n} · Mejor HF: ${st.bestHF.toFixed(3)} · HF prom: ${st.avgHF.toFixed(3)}`,
+  `Mejor tiempo: ${f2(st.bestTime)} s · Tiempo prom: ${f2(st.avgTime)} s`];
+ if(st.bestFirst!=null)L.push(`Mejor primer disparo: ${f2(st.bestFirst)} s`);
+ L.push('','Pasadas:');
+ st.runs.forEach((r,i)=>L.push(`${i+1}) ${r.stageName} · ${f2(r.time)}s · HF ${r.hf.toFixed(3)} · A${r.tot.A} C${r.tot.C} D${r.tot.D} M${r.tot.M}`));
+ L.push('','Enviado desde Timer IPSC · Tiro Federal de Campana');
+ return L.join('\n');}
 function resultText(m,sid){
  const sh=SH(sid),prac=(m.mode||'practica')==='practica',sd=sh?.div||'',div=prac?'':sd,cat=catOf(sh),R=results(m,div,''),L=[];
  L.push(`*${m.name}*`,`${fmtD(m.date)}${m.place?' · '+m.place:''}`,'',`Tirador: *${sh?.name||''}* (${sd} ${sh?.pf||''}${cat!=='Overall'?' · '+cat:''})`);
@@ -686,11 +695,17 @@ function progressCard(sid){
  const hf=runs.map(r=>r.hf),first=runs.map(r=>r.shots?.length?r.shots[0]/1000:null);
  const split=runs.map(r=>{const s=r.shots;return s&&s.length>1?(s[s.length-1]-s[0])/1000/(s.length-1):null});
  const nm=SH(sid)?.name||runs[0].shooterName;
- return `<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">📈 Progreso de ${esc(nm)} <span class="muted">(${runs.length} pasadas)</span></h3>
+ const byStage={};runs.forEach(r=>{(byStage[r.stageName]=byStage[r.stageName]||[]).push(r)});
+ const stageRows=Object.entries(byStage).map(([name,rs])=>{const hfs=rs.map(r=>r.hf);return{name,n:rs.length,best:Math.max(...hfs),avg:hfs.reduce((a,b)=>a+b,0)/hfs.length,bestT:Math.min(...rs.map(r=>r.time))}}).sort((a,b)=>b.n-a.n);
+ const matches=[...new Set(runs.map(r=>r.matchId))].length;
+ return `<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">📈 Progreso de ${esc(nm)} <span class="muted">(${runs.length} pasadas · ${matches} match${matches===1?'':'es'})</span></h3>
   ${lineChart(hf,{label:'Hit factor',color:'#e4572e',fmt:x=>x.toFixed(2),lowerBetter:false})}
   ${lineChart(first,{label:'Primer disparo (s)',color:'#2f6fb0',fmt:x=>x.toFixed(2),lowerBetter:true})}
   ${lineChart(split,{label:'Split promedio (s)',color:'#1f9d55',fmt:x=>x.toFixed(2),lowerBetter:true})}
-  <p class="muted">Incluye todas tus pasadas en orden. En hit factor, más alto es mejor; en tiempos, más bajo es mejor.</p></div>`;
+  <h4 style="margin:10px 0 4px">Por stage (incluye la misma stage en distintos días)</h4>
+  <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th class="n">Reps</th><th class="n">Mejor HF</th><th class="n">HF prom</th><th class="n">Mejor tiempo</th></tr></thead><tbody>
+  ${stageRows.map(s=>`<tr><td>${esc(s.name)}</td><td class="n">${s.n}</td><td class="n">${s.best.toFixed(3)}</td><td class="n">${s.avg.toFixed(3)}</td><td class="n">${f2(s.bestT)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted">Incluye todas sus pasadas (de todos los matches) en orden. En hit factor, más alto es mejor; en tiempos, más bajo es mejor.</p></div>`;
 }
 function vHistory(){
  const rs=D.runs.filter(r=>!S.hShooter||r.shooterId===S.hShooter).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
@@ -791,6 +806,8 @@ const ACT={
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
  report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
  printReport:()=>window.print(),
+ mailReport:()=>{const m=M(),sh=SH(S.report);if(!m)return;const subj=encodeURIComponent('Informe '+(sh?.name||'')+' · '+m.name);const body=encodeURIComponent(reportText(S.report,m));open('mailto:'+(sh?.mail||'')+'?subject='+subj+'&body='+body)},
+ waReport:()=>{const m=M(),sh=SH(S.report);if(!m)return;const n=waNum(sh?.tel||'');open('https://wa.me/'+n+'?text='+encodeURIComponent(reportText(S.report,m)),'_blank')},
  saveTemplate:()=>{const st=ST();if(!st){toast('Abrí una stage primero');return}const t=cloneStage(st,st.name);D.stages.push(t);Store.put('stages',t);toast('Guardada en la biblioteca: '+t.name);render()},
  addTpl:b=>{const m=M(),t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!m||!t)return;const s=cloneStage(t,t.name);m.stages.push(s);saveMatch();toast('Stage agregada: '+s.name);render()},
  delTpl:async b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!t)return;if(!await ask('¿Borrar "'+t.name+'" de la biblioteca? No afecta los matches que ya la usan.'))return;D.stages=D.stages.filter(x=>x!==t);Store.del('stages',t.id);render()},
@@ -845,6 +862,7 @@ const ACT={
  delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
  editRun:b=>{const r=D.runs.find(x=>x.id===b.dataset.id);if(!r)return;S.matchId=r.matchId;S.stageId=r.stageId;S.shooterId=r.shooterId;S.editId=r.id;sc=JSON.parse(JSON.stringify(r.scoring||{}));if(r.shots&&r.shots.length){live={shots:[...r.shots],state:'done',src:r.src||'timer'};manualT=''}else{live={shots:[],state:'idle',src:'manual'};manualT=String(r.time)}obsT=r.obs||'';S.view='shoot';render();scrollTo(0,0);toast('Editando la pasada de '+r.shooterName)},
  cancelEdit:()=>{S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render()},
+ shooterProgress:b=>{S.hShooter=b.dataset.id;S.view='history';render();scrollTo(0,0)},
  expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
  autoFile:async()=>{if(autoHandle){autoHandle=null;toast('Auto-guardado desactivado');render();return}
   if(!autoSupported()){toast('Este navegador no permite auto-guardar a archivo (sí en PC o Android con Chrome)');return}
