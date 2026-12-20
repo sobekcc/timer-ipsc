@@ -32,6 +32,7 @@
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f2=n=>(+n||0).toFixed(2);
+function rel(ts){if(!ts)return'';const s=Math.max(0,(Date.now()-new Date(ts).getTime())/1000);if(s<60)return 'hace '+Math.round(s)+' s';if(s<3600)return 'hace '+Math.round(s/60)+' min';if(s<86400)return 'hace '+Math.round(s/3600)+' h';return 'hace '+Math.round(s/86400)+' días'}
 const qp=new URLSearchParams(location.search);
 const API='/.netlify/functions/leer';
 async function load(){
@@ -55,7 +56,7 @@ function renderShooter(d){
    ${mt.runs&&mt.runs.length?`<h3>Mis pasadas</h3>${runsTable(mt.runs)}`:'<p class="muted">Sin pasadas todavía.</p>'}
    ${mt.mtoken?`<a class="btn" href="?m=${encodeURIComponent(mt.mtoken)}">Ver resultados del match →</a>`:''}
   </div>`).join('')||'<div class="card muted">Todavía no hay matches cargados.</div>'}
- <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor<br>Actualizado: ${esc((d.updated||'').replace('T',' ').slice(0,16))}</div>`;
+ <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor<br>Actualizado ${esc(rel(d.updated))} · se refresca solo cada 20 s</div>`;
 }
 function renderMatch(d){
  $('#app').innerHTML=`<div class="band"><h1>${esc(d.name||'Match')}</h1><div class="sub">${esc(d.date||'')}${d.place?' · '+esc(d.place):''} · Resultados</div></div>
@@ -65,4 +66,5 @@ function renderMatch(d){
  <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor</div>`;
 }
 load();
+setInterval(load, 20000); // auto-refresco cada 20 s
 </script></body></html>

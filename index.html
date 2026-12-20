@@ -788,7 +788,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v29';
+const APP_VER='v30';
 function vHelp(){
  $('#view').innerHTML=`<h2>Ayuda</h2>
  <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
@@ -919,7 +919,7 @@ const ACT={
  outShooter:b=>{const m=M();m.shooterIds=(m.shooterIds||[]).filter(x=>x!==b.dataset.id);saveMatch();render()},
  shuffle:()=>{const a=M().shooterIds;for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}saveMatch();render();toast('Orden sorteado')},
  sortSquad:()=>{const m=M(),sq=m.squads||{};m.shooterIds.sort((a,b)=>String(sq[a]||'~~').localeCompare(String(sq[b]||'~~'),undefined,{numeric:true,sensitivity:'base'}));saveMatch();render();toast('Ordenado por squad')},
- dq:b=>{const m=M(),id=b.dataset.id,s=SH(id);m.dq=m.dq||{};if(m.dq[id]){delete m.dq[id];saveMatch();render();toast('DQ quitado');return}let reason=null;try{reason=prompt('Motivo de la descalificación (DQ) de '+(s?.name||'')+':','')}catch(e){reason=''}if(reason===null)return;m.dq[id]=reason.trim()||'DQ';saveMatch();render();toast(s?.name+' descalificado (DQ)')},
+ dq:b=>{const m=M(),id=b.dataset.id,s=SH(id);m.dq=m.dq||{};if(m.dq[id]){delete m.dq[id];saveMatch();render();cloudMark();toast('DQ quitado');return}let reason=null;try{reason=prompt('Motivo de la descalificación (DQ) de '+(s?.name||'')+':','')}catch(e){reason=''}if(reason===null)return;m.dq[id]=reason.trim()||'DQ';saveMatch();render();cloudMark();toast(s?.name+' descalificado (DQ)')},
  resetStr:()=>{simT.forEach(clearTimeout);live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
  undoRun:async()=>{const m=M();const last=[...D.runs].filter(r=>!m||r.matchId===m.id).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer en este match');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
  saveRun:async()=>{
