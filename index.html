@@ -516,6 +516,7 @@ function vShoot(){
   <label style="flex:1 1 200px">Stage<select data-ch="pickStage">${m.stages.length?opts(m.stages.map(s=>[s.id,s.name]),S.stageId):'<option>Sin stages</option>'}</select></label>
   <label style="flex:1 1 220px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map((s,i)=>[s.id,`${i+1}. ${s.name} · ${s.div} ${s.pf}${catOf(s)!=='Overall'?' · '+s.cat:''}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label></div>
  ${!part.length?'<p class="muted">Marcá los participantes del match en la pestaña Matches.</p>':''}
+ ${S.editId?'<div class="notime" style="color:#2f6fb0">✎ Estás EDITANDO una pasada guardada — "Guardar cambios" la actualiza (no crea una nueva).</div>':''}
  <div class="two">
  <div>
   <div class="timer" id="tp"></div>
@@ -524,7 +525,8 @@ function vShoot(){
    <button data-act="sim">Simular</button><button class="ghost" data-act="resetStr">↺ Reshoot</button><button class="ghost" data-act="undoRun">Deshacer última</button></div>
   <div class="card" id="scp" style="margin-top:12px"></div>
   <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="2" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
-  <button class="pri" data-act="saveRun" style="width:100%;margin-top:10px">Guardar pasada</button>
+  <button class="pri" data-act="saveRun" style="width:100%;margin-top:10px">${S.editId?'✓ Guardar cambios':'Guardar pasada'}</button>
+  ${S.editId?'<button class="ghost" data-act="cancelEdit" style="width:100%;margin-top:8px">Cancelar edición</button>':''}
   <p class="muted">Se guarda con fecha, hora y ubicación GPS.</p></div>
  </div>
  <div>
@@ -703,7 +705,7 @@ function vHistory(){
   ${r.obs?`<p><b>Obs.:</b> ${esc(r.obs)}</p>`:''}
   <p class="geo">Ubicación: ${geoLink(r.geo)}</p>
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
-  <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
+  <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
 const APP_VER='v20';
 function vHelp(){
@@ -832,6 +834,7 @@ const ACT={
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
   if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
   const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
+  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();return}
   const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
   if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id}
@@ -840,6 +843,8 @@ const ACT={
   await Store.put('runs',r);
  },
  delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
+ editRun:b=>{const r=D.runs.find(x=>x.id===b.dataset.id);if(!r)return;S.matchId=r.matchId;S.stageId=r.stageId;S.shooterId=r.shooterId;S.editId=r.id;sc=JSON.parse(JSON.stringify(r.scoring||{}));if(r.shots&&r.shots.length){live={shots:[...r.shots],state:'done',src:r.src||'timer'};manualT=''}else{live={shots:[],state:'idle',src:'manual'};manualT=String(r.time)}obsT=r.obs||'';S.view='shoot';render();scrollTo(0,0);toast('Editando la pasada de '+r.shooterName)},
+ cancelEdit:()=>{S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render()},
  expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
  autoFile:async()=>{if(autoHandle){autoHandle=null;toast('Auto-guardado desactivado');render();return}
   if(!autoSupported()){toast('Este navegador no permite auto-guardar a archivo (sí en PC o Android con Chrome)');return}
