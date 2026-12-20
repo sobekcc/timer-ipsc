@@ -415,6 +415,10 @@ function drawInner(st,o={}){
 const drawStage=(st,o={})=>`<svg class="map" id="${o.id||'map'}" viewBox="-.4 -.9 ${st.w+.8} ${st.h+1.3}" role="img" aria-label="Plano de la stage ${esc(st.name)}">${drawInner(st,o)}</svg>`;
 function nextLabel(st,t){const p=T[t].p;if(!p)return'';let n=1;const used=new Set(st.els.map(e=>e.label));while(used.has(p+n))n++;return p+n}
 
+function fileToResizedDataURL(file,max,q){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{URL.revokeObjectURL(url);const sc=Math.min(1,max/Math.max(img.width,img.height));const cw=Math.round(img.width*sc),ch=Math.round(img.height*sc);
+  const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(img,0,0,cw,ch);res(c.toDataURL('image/jpeg',q))};
+ img.onerror=rej;img.src=url})}
 function vStage(){
  const m=M(),st=ST();
  if(!m){$('#view').innerHTML='<div class="empty">Primero creá un match en la pestaña Matches.</div>';return}
@@ -429,7 +433,11 @@ function vStage(){
   <div class="pal">${GROUPS.map(([g,ts])=>`<h4>${g}</h4>${ts.map(t=>`<button class="sm" data-act="addEl" data-t="${t}">${iconSvg(t)}${T[t].n}</button>`).join('')}`).join('')}</div>
   <div>${drawStage(st,{sel:S.sel})}<p class="muted" id="stSum"></p></div>
   <div class="card" id="props"></div>
- </div>`;
+ </div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Briefing del ejercicio (WSB)</h3>
+  <textarea data-ch="stWsb" rows="3" placeholder="Rondas mínimas, posición de inicio, condición, procedimiento del ejercicio…" style="width:100%">${esc(st.wsb||'')}</textarea></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Foto del plano real</h3>
+  ${st.photo?`<img src="${st.photo}" alt="Foto del plano" style="max-width:100%;border-radius:10px;display:block;margin-bottom:8px"><button class="sm ghost" data-act="delPhoto">Quitar foto</button>`:`<label class="sm" style="display:inline-flex"><span class="muted" style="align-self:center;margin-right:8px">Subir o sacar una foto</span><input type="file" accept="image/*" data-ch="stPhoto"></label>`}</div>`;
  bindMap();vProps();
 }
 function stSum(){const st=ST();const p=$('#stSum');if(st&&p){const papers=st.els.filter(e=>T[e.t].k==='paper').length,steel=st.els.filter(e=>T[e.t].k==='steel').length;p.textContent=`${papers} papeles · ${steel} metales · ${st.els.filter(e=>e.t==='ns').length} no-shoots · ${minRounds(st)} disparos mínimos · ${stageMax(st)} puntos máximos. Arrastrá los elementos para moverlos; la berma está arriba.`}}
@@ -510,7 +518,7 @@ function vShoot(){
   <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet, con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie de la lista. Después iniciá cada pasada con el botón del timer: los disparos aparecen solos acá. Mantené la pantalla encendida mientras practicás.</p>
   <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b> al mismo timer (no hace falta volver a elegirlo). <b>Importante:</b> el Special Pie <b>no puede reenviar</b> los disparos de una pasada ya hecha; si el corte fue justo durante una pasada, leé el tiempo en la pantalla del timer y cargalo en <b>Tiempo manual</b>.</p>
   <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
-  ${st?`<h3>Plano${st.cond?` · Condición ${st.cond} de inicio`:''}</h3>${st.cond?`<p class="muted" style="margin:-4px 0 8px">${CONDS[st.cond]}</p>`:''}${drawStage(st,{score:true,id:'smap'})}`:''}
+  ${st?`<h3>Plano${st.cond?` · Condición ${st.cond} de inicio`:''}</h3>${st.cond?`<p class="muted" style="margin:-4px 0 8px">${CONDS[st.cond]}</p>`:''}${st.wsb?`<div class="card" style="margin:0 0 10px"><b>Ejercicio:</b> <span style="white-space:pre-wrap">${esc(st.wsb)}</span></div>`:''}${drawStage(st,{score:true,id:'smap'})}${st.photo?`<h3>Foto del plano</h3><img src="${st.photo}" alt="Foto del plano" style="max-width:100%;border-radius:10px">`:''}`:''}
  </div>
  <div><div class="card" id="scp"></div>
   <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="3" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
@@ -602,13 +610,41 @@ function openShare(sid){
  $('#shrNative').hidden=!navigator.share;$('#shr').classList.add('on');
 }
 /* ---------- vista: historial ---------- */
+function lineChart(vals,o){const fmt=o.fmt||(x=>f2(x)),color=o.color||'#e4572e';
+ const pts=vals.map((v,i)=>({v,i})).filter(p=>p.v!=null&&!isNaN(p.v));
+ if(pts.length<2)return `<div style="margin:8px 0"><b>${esc(o.label)}</b> <span class="muted">— faltan pasadas para el gráfico</span></div>`;
+ const W=600,H=140,P=22,n=vals.length;
+ const vmin=Math.min(...pts.map(p=>p.v)),vmax=Math.max(...pts.map(p=>p.v));
+ const lo=vmin===vmax?vmin-1:vmin,hi=vmin===vmax?vmax+1:vmax;
+ const X=i=>P+(n<=1?0:(i/(n-1))*(W-2*P)),Y=v=>H-P-((v-lo)/(hi-lo))*(H-2*P);
+ const d=pts.map((p,k)=>(k?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
+ const dots=pts.map(p=>`<circle cx="${X(p.i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.2" fill="${color}"/>`).join('');
+ const last=pts[pts.length-1].v,best=o.lowerBetter?vmin:vmax,avg=pts.reduce((s,p)=>s+p.v,0)/pts.length;
+ return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><b>${esc(o.label)}</b><span class="muted">último ${fmt(last)} · mejor ${fmt(best)} · prom ${fmt(avg)}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:rgba(127,127,127,.08);border-radius:8px">
+   <path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${dots}
+   <text x="4" y="13" font-size="11" fill="#999">${fmt(hi)}</text><text x="4" y="${H-6}" font-size="11" fill="#999">${fmt(lo)}</text></svg></div>`;
+}
+function progressCard(sid){
+ const runs=D.runs.filter(r=>r.shooterId===sid).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
+ if(!runs.length)return '';
+ const hf=runs.map(r=>r.hf),first=runs.map(r=>r.shots?.length?r.shots[0]/1000:null);
+ const split=runs.map(r=>{const s=r.shots;return s&&s.length>1?(s[s.length-1]-s[0])/1000/(s.length-1):null});
+ const nm=SH(sid)?.name||runs[0].shooterName;
+ return `<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">📈 Progreso de ${esc(nm)} <span class="muted">(${runs.length} pasadas)</span></h3>
+  ${lineChart(hf,{label:'Hit factor',color:'#e4572e',fmt:x=>x.toFixed(2),lowerBetter:false})}
+  ${lineChart(first,{label:'Primer disparo (s)',color:'#2f6fb0',fmt:x=>x.toFixed(2),lowerBetter:true})}
+  ${lineChart(split,{label:'Split promedio (s)',color:'#1f9d55',fmt:x=>x.toFixed(2),lowerBetter:true})}
+  <p class="muted">Incluye todas tus pasadas en orden. En hit factor, más alto es mejor; en tiempos, más bajo es mejor.</p></div>`;
+}
 function vHistory(){
  const rs=D.runs.filter(r=>!S.hShooter||r.shooterId===S.hShooter).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  $('#view').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Historial</h2>
  <div class="row"><label>Tirador<select data-ch="hShooter">${opts([['','Todos'],...D.shooters.map(s=>[s.id,s.name])],S.hShooter)}</select></label>
  <button class="sm" data-act="expJson">Copia de seguridad</button>${autoSupported()?`<button class="sm${autoHandle?' pri':''}" data-act="autoFile">${autoHandle?'⟳ Auto-guardado: ON':'Auto-guardar a archivo'}</button>`:''}<button class="sm" data-act="expCsv">Exportar CSV</button>
  <label class="sm" style="display:inline-flex"><span class="muted" style="align-self:center">Importar</span><input type="file" accept=".json,application/json" data-ch="impJson" style="max-width:190px;padding-top:8px"></label></div></div>
- <p class="muted">${rs.length} pasadas guardadas.</p>
+ <p class="muted">${rs.length} pasadas guardadas.${S.hShooter?'':' Elegí un tirador para ver su progreso.'}</p>
+ ${S.hShooter?progressCard(S.hShooter):''}
  <div class="list">${rs.map(r=>`<details class="card"><summary><span class="row" style="justify-content:space-between;display:inline-flex;width:calc(100% - 24px)"><span><b>${esc(r.shooterName)}</b> · ${esc(r.matchName)} / ${esc(r.stageName)}</span><span>${fmtDT(r.createdAt)} · <b>${f2(r.time)} s</b> · HF <b>${r.hf.toFixed(4)}</b></span></span></summary>
   <p>${r.points} puntos · A ${r.tot.A} · C ${r.tot.C} · D ${r.tot.D} · Metal ${r.tot.SH} · Miss ${r.tot.M} · NS ${r.tot.NS} · PE ${r.tot.PE}${r.tot.FE?` · Sin encarar ${r.tot.FE}`:''} · ${esc(r.pf)} · ${({timer:'timer',manual:'tiempo manual',sim:'simulación'})[r.src]||''}</p>
   ${r.obs?`<p><b>Obs.:</b> ${esc(r.obs)}</p>`:''}
@@ -717,6 +753,7 @@ const ACT={
  rot:b=>{const e=ST().els.find(x=>x.id===S.sel);e.r=((e.r||0)+ +b.dataset.d+360)%360;saveMatch();redrawMap();vProps()},
  dupEl:()=>{const st=ST(),e=st.els.find(x=>x.id===S.sel),c={...e,id:uid(),x:Math.min(st.w,e.x+1),label:e.label?nextLabel(st,e.t):''};st.els.push(c);S.sel=c.id;saveMatch();redrawMap();vProps()},
  delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
+ delPhoto:()=>{const st=ST();if(st){delete st.photo;saveMatch();render()}},
  hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;vScore();redrawScoreMap()},
  fte:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc['fte_'+e]=!sc['fte_'+e];if(sc['fte_'+e])sc[e]=[];vScore()},
  ns:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc[e]=Math.min(2,Math.max(0,(sc[e]||0)+ +b.dataset.d));vScore()},
@@ -771,6 +808,8 @@ const CH={
  pickShooter:b=>{S.shooterId=b.value;vScore()},
  stF:b=>{const st=ST();st[b.dataset.f]=Math.max(5,Math.min(60,Math.round(+b.value)||16));saveMatch();render()},
  stCond:b=>{const st=ST();st.cond=b.value;saveMatch();render()},
+ stWsb:b=>{const st=ST();if(st){st.wsb=b.value;saveMatch()}},
+ stPhoto:async b=>{const f=b.files?.[0];if(!f)return;try{const st=ST();st.photo=await fileToResizedDataURL(f,1100,.72);saveMatch();render()}catch(e){toast('No se pudo cargar la foto')}},
  elF:b=>{const e=ST().els.find(x=>x.id===S.sel),f=b.dataset.f;e[f]=f==='hits'||f==='r'?+b.value:f==='len'?Math.max(.3,+b.value||1):b.value;saveMatch();redrawMap();if(f!=='r')vProps();else $('#rotv').textContent=e.r+'°'},
  runObs:b=>{obsT=b.value},
  manT:b=>{manualT=b.value.trim();vTimer();vScore()},
