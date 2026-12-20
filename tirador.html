@@ -1,0 +1,68 @@
+<!doctype html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timer IPSC — Mis estadísticas</title>
+<style>
+ :root{--band:#1d2327;--acc:#e4572e;--bg:#f4f5f6;--card:#fff;--ink:#222;--mute:#6b7076;--line:#e3e5e8}
+ *{box-sizing:border-box}
+ body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+ .wrap{max-width:720px;margin:0 auto;padding:14px}
+ .band{background:var(--band);color:#fff;padding:16px 18px;border-radius:14px}
+ .band h1{margin:0;font-size:22px;color:var(--acc);font-weight:800}
+ .band .sub{opacity:.9;font-size:14px;margin-top:2px}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+ h2{font-size:16px;margin:0 0 8px}
+ h3{font-size:14px;color:var(--acc);margin:14px 0 6px}
+ .tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:6px 0}
+ .tot>div{background:var(--bg);border-radius:8px;padding:8px;text-align:center;font-size:12px;color:var(--mute)}
+ .tot>div b{display:block;font-size:19px;color:var(--ink);margin-top:2px}
+ .tot>div.hf b{color:var(--acc)}
+ table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+ th{color:var(--mute);font-weight:600}
+ td.n,th.n{text-align:right}
+ .cur{border:2px solid var(--acc)}
+ .pill{display:inline-block;background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px}
+ .muted{color:var(--mute)}
+ a.btn{display:inline-block;background:var(--band);color:#fff;text-decoration:none;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;margin-top:8px}
+ .splits{font-size:12px;color:var(--mute)}
+ .foot{text-align:center;color:var(--mute);font-size:12px;margin:18px 0}
+ .err{text-align:center;padding:40px 16px;color:var(--mute)}
+</style></head><body><div class="wrap" id="app"><div class="err">Cargando…</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f2=n=>(+n||0).toFixed(2);
+const qp=new URLSearchParams(location.search);
+const API='/.netlify/functions/leer';
+async function load(){
+ const t=qp.get('t'), m=qp.get('m');
+ try{
+  if(m){const d=await (await fetch(API+'?m='+encodeURIComponent(m))).json();if(d.error)return fail();return renderMatch(d)}
+  if(t){const d=await (await fetch(API+'?t='+encodeURIComponent(t))).json();if(d.error)return fail();return renderShooter(d)}
+  fail('Falta el código. Escaneá el QR que te dio la organización.');
+ }catch(e){fail('No se pudo cargar. Probá de nuevo con internet.')}
+}
+function fail(msg){$('#app').innerHTML=`<div class="err">${esc(msg||'No encontramos tus datos todavía. Pedile a la organización que los suba.')}</div>`}
+function stat(o){return `<div class="tot"><div>Reps<b>${o.reps||0}</b></div><div class="hf">Mejor HF<b>${(o.bestHF||0).toFixed(3)}</b></div><div>HF prom<b>${(o.avgHF||0).toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(o.bestTime)}</b></div><div>Tiempo prom<b>${f2(o.avgTime)}</b></div>${o.bestFirst!=null?`<div>1er disp.<b>${f2(o.bestFirst)}</b></div>`:''}</div>`}
+function runsTable(runs){return `<table><thead><tr><th>Stage</th><th class="n">Tiempo</th><th class="n">Pts</th><th class="n">HF</th><th class="n">A/C/D</th></tr></thead><tbody>${runs.map(r=>`<tr><td>${esc(r.stageName)}${r.shots&&r.shots.length?`<div class="splits">1º ${f2(r.shots[0]/1000)}${r.shots.slice(1).map((s,i)=>` · +${f2((s-r.shots[i])/1000)}`).join('')}</div>`:''}</td><td class="n">${f2(r.time)}</td><td class="n">${r.points}</td><td class="n">${(r.hf||0).toFixed(3)}</td><td class="n">${r.tot?`${r.tot.A}/${r.tot.C}/${r.tot.D}`:''}</td></tr>`).join('')}</tbody></table>`}
+function renderShooter(d){
+ const matches=(d.matches||[]).slice().sort((a,b)=>(b.current?1:0)-(a.current?1:0)||(b.date||'').localeCompare(a.date||''));
+ $('#app').innerHTML=`<div class="band"><h1>${esc(d.name||'Tirador')}</h1><div class="sub">${esc(d.div||'')} ${esc(d.pf||'')}${d.cat&&d.cat!=='Overall'?' · '+esc(d.cat):''}</div></div>
+ <div class="card"><h2>Estadísticas generales</h2>${stat(d.general||{})}</div>
+ ${matches.map(mt=>`<div class="card${mt.current?' cur':''}"><h2>${esc(mt.matchName)}${mt.current?'<span class="pill">Ahora</span>':''}</h2>
+   <div class="muted">${esc(mt.date||'')}${mt.place?' · '+esc(mt.place):''}</div>
+   ${stat(mt.stats||{})}
+   ${mt.runs&&mt.runs.length?`<h3>Mis pasadas</h3>${runsTable(mt.runs)}`:'<p class="muted">Sin pasadas todavía.</p>'}
+   ${mt.mtoken?`<a class="btn" href="?m=${encodeURIComponent(mt.mtoken)}">Ver resultados del match →</a>`:''}
+  </div>`).join('')||'<div class="card muted">Todavía no hay matches cargados.</div>'}
+ <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor<br>Actualizado: ${esc((d.updated||'').replace('T',' ').slice(0,16))}</div>`;
+}
+function renderMatch(d){
+ $('#app').innerHTML=`<div class="band"><h1>${esc(d.name||'Match')}</h1><div class="sub">${esc(d.date||'')}${d.place?' · '+esc(d.place):''} · Resultados</div></div>
+ <div class="card"><h2>General</h2>${(d.ranking&&d.ranking.length)?`<table><thead><tr><th>#</th><th>Tirador</th><th>Div</th><th class="n">Puntos</th><th class="n">%</th></tr></thead><tbody>${d.ranking.map(o=>`<tr><td>${o.pos}</td><td>${esc(o.name)}</td><td>${esc(o.div||'')}</td><td class="n">${(o.pts||0).toFixed(2)}</td><td class="n">${(o.pct||0).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Sin resultados.</p>'}</div>
+ ${(d.stages||[]).map(st=>`<div class="card"><h2>${esc(st.name)}</h2><table><thead><tr><th>#</th><th>Tirador</th><th class="n">Tiempo</th><th class="n">HF</th><th class="n">%</th></tr></thead><tbody>${(st.rows||[]).map(x=>`<tr><td>${x.pos}</td><td>${esc(x.name)}</td><td class="n">${f2(x.time)}</td><td class="n">${(x.hf||0).toFixed(3)}</td><td class="n">${(x.pct||0).toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`).join('')}
+ ${qp.get('t')?`<a class="btn" href="?t=${encodeURIComponent(qp.get('t'))}">← Volver a lo mío</a>`:''}
+ <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor</div>`;
+}
+load();
+</script></body></html>
