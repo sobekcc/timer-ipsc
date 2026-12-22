@@ -363,11 +363,11 @@ function getGeo(){return new Promise(res=>{if(!navigator.geolocation)return res(
 const geoLink=g=>g?`<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener">${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}</a> <span class="muted">±${g.acc} m</span>`:'<span class="muted">sin GPS</span>';
 
 /* ---------- puntuación IPSC ---------- */
-function stageMax(st){let m=0;for(const e of st.els){const k=T[e.t].k;if(k==='paper')m+=5*(e.hits||2);else if(k==='steel')m+=5}return m}
-function minRounds(st){let m=0;for(const e of st.els){const k=T[e.t].k;if(k==='paper')m+=e.hits||2;else if(k==='steel')m+=1}return m}
+function stageMax(st){let m=0;for(const e of st.els){if(e.off)continue;const k=T[e.t].k;if(k==='paper')m+=5*(e.hits||2);else if(k==='steel')m+=5}return m}
+function minRounds(st){let m=0;for(const e of st.els){if(e.off)continue;const k=T[e.t].k;if(k==='paper')m+=e.hits||2;else if(k==='steel')m+=1}return m}
 function calc(st,s,pf){
  const maj=pf==='Major';let A=0,C=0,Dd=0,Ms=0,NS=0,SHt=0,SM=0,FE=0;
- for(const e of st.els){const k=T[e.t].k,v=s[e.id];
+ for(const e of st.els){if(e.off)continue;const k=T[e.t].k,v=s[e.id];
   if(k==='paper'){const h=e.hits||2;if(s['fte_'+e.id]){Ms+=h;FE++}else{for(let i=0;i<h;i++){const z=v?.[i];if(z==='A')A++;else if(z==='C')C++;else if(z==='D')Dd++;else Ms++}}}
   else if(k==='ns')NS+=v||0;
   else if(k==='steel'){if(v===false)SM++;else SHt++}}
@@ -413,7 +413,7 @@ function vMatches(){
   <div class="list">${m.stages.map(s=>`<div class="item" style="cursor:default"><span><b>${esc(s.name)}</b><br><span class="muted">${minRounds(s)} disparos mín. · ${stageMax(s)} pts máx.</span></span><span class="row"><button class="sm" data-act="editStage" data-id="${esc(s.id)}">Dibujar</button><button class="sm ghost" data-act="delStage" data-id="${esc(s.id)}">Borrar</button></span></div>`).join('')||'<p class="muted">Sin stages todavía.</p>'}</div>
   <form class="row" data-sub="addStage" style="margin-top:10px"><label style="flex:1">Nueva stage<input id="nsName" placeholder="Stage ${m.stages.length+1}"></label><button>Agregar stage</button></form>
   ${(D.stages||[]).length?`<details style="margin-top:10px"><summary>📚 Biblioteca de stages (${D.stages.length}) — reusar dibujos guardados</summary>
-   <div class="list" style="margin-top:8px">${D.stages.map(t=>`<div class="item" style="cursor:default"><span><b>${esc(t.name)}</b><br><span class="muted">${t.w}×${t.h} m · ${(t.els||[]).length} piezas${t.photo?' · con foto':''}${t.cond?' · Cond. '+t.cond:''}</span></span><span class="row"><button class="sm" data-act="addTpl" data-id="${esc(t.id)}">Agregar a este match</button><button class="sm ghost" data-act="delTpl" data-id="${esc(t.id)}">Borrar</button></span></div>`).join('')}</div></details>`:'<p class="muted" style="margin-top:6px">Tip: dentro de una stage (Dibujar) podés tocar <b>💾 Guardar en biblioteca</b> para reusar el dibujo otro día.</p>'}
+   <div class="list" style="margin-top:8px">${D.stages.map(t=>`<div class="item" style="cursor:default"><span><input data-ch="tplName" data-id="${esc(t.id)}" value="${esc(t.name)}" style="font-weight:700;max-width:180px" title="Renombrar"><br><span class="muted">${t.w}×${t.h} m · ${(t.els||[]).length} piezas${t.photo?' · con foto':''}${t.cond?' · Cond. '+t.cond:''}</span></span><span class="row"><button class="sm" data-act="addTpl" data-id="${esc(t.id)}">Agregar a este match</button><button class="sm ghost" data-act="delTpl" data-id="${esc(t.id)}">Borrar</button></span></div>`).join('')}</div></details>`:'<p class="muted" style="margin-top:6px">Tip: dentro de una stage (Dibujar) podés tocar <b>💾 Guardar en biblioteca</b> para reusar el dibujo otro día.</p>'}
   <div class="row" style="justify-content:space-between;align-items:center"><h3>Orden de tiro y squads</h3><span class="row">${(m.shooterIds||[]).length>1?'<button class="sm" data-act="sortSquad">Ordenar por squad</button><button class="sm" data-act="shuffle">Sortear</button>':''}</span></div>
   ${(()=>{const ids=(m.shooterIds||[]).filter(SH),out=D.shooters.filter(s=>!ids.includes(s.id));
    return (ids.length?`<div class="list">${ids.map((id,i)=>{const s=SH(id),dq=m.dq&&m.dq[id];return`<div class="item" style="cursor:default"><span><b>${i+1}. ${esc(s.name)}</b> <span class="muted">${esc(s.div)} · ${esc(s.pf)}${catOf(s)!=='Overall'?' · '+esc(s.cat):''}</span>${dq?` <span style="color:#c62828;font-weight:700">· DQ${m.dq[id]!=='DQ'?' ('+esc(m.dq[id])+')':''}</span>`:''}</span><span class="row"><label class="muted" style="font-size:11px">Sq<input data-ch="sqF" data-id="${esc(id)}" value="${esc((m.squads&&m.squads[id])||'')}" maxlength="3" style="width:40px;margin-left:3px" placeholder="—"></label><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="-1" aria-label="Subir"${i?'':' disabled'}>▲</button><button class="sm" data-act="mv" data-id="${esc(id)}" data-d="1" aria-label="Bajar"${i<ids.length-1?'':' disabled'}>▼</button><button class="sm${dq?' pri':''}" data-act="dq" data-id="${esc(id)}">${dq?'Quitar DQ':'DQ'}</button><button class="sm ghost" data-act="outShooter" data-id="${esc(id)}">Quitar</button></span></div>`}).join('')}</div>`:'<p class="muted">Todavía no hay participantes.</p>')
@@ -453,7 +453,7 @@ function drawInner(st,o={}){
  for(const e of els){
   const k=T[e.t].k;let cls='';
   if(o.score&&k){const v=sc[e.id];cls=k==='paper'?((v||[]).filter(Boolean).length>=(e.hits||2)?'done':'todo'):'done'}
-  g+=`<g class="el" data-eid="${esc(e.id)}" transform="translate(${e.x} ${e.y}) rotate(${e.r||0})">${e.len?`<rect x="${-e.len/2-.1}" y="-.4" width="${e.len+.2}" height=".8" fill="transparent"/>`:'<circle r=".6" fill="transparent"/>'}${ICON[e.t](e)}</g>`;
+  g+=`<g class="el" data-eid="${esc(e.id)}" transform="translate(${e.x} ${e.y}) rotate(${e.r||0})"${e.off?' opacity=".3"':''}>${e.len?`<rect x="${-e.len/2-.1}" y="-.4" width="${e.len+.2}" height=".8" fill="transparent"/>`:'<circle r=".6" fill="transparent"/>'}${ICON[e.t](e)}${e.off?'<path d="M-.35-.35L.35.35M.35-.35L-.35.35" stroke="#c62828" stroke-width=".1" stroke-linecap="round"/>':''}</g>`;
   if(e.label)g+=`<text class="lbl ${cls}" x="${e.x}" y="${e.y+(e.len?.55:.95)}">${esc(e.label)}</text>`;
   if(o.sel===e.id)g+=`<circle class="sel" cx="${e.x}" cy="${e.y}" r="${e.len?Math.max(.8,e.len/2+.2):.85}"/>`;
  }
@@ -502,6 +502,7 @@ function vProps(){
  <label>Giro: <span id="rotv">${e.r||0}°</span><input type="range" min="0" max="345" step="15" value="${e.r||0}" data-ch="elF" data-f="r" style="padding:0"></label>
  <div class="row"><button class="sm" data-act="rot" data-d="-15">⟲ 15°</button><button class="sm" data-act="rot" data-d="15">⟳ 15°</button></div>
  <p class="muted" style="margin:0">Posición: ${f2(e.x)} m, ${f2(e.y)} m</p>
+ ${t.k?`<button class="sm${e.off?' pri':''}" data-act="toggleEl" style="width:100%">${e.off?'✓ Volver a activar este blanco':'⊘ Desactivar blanco en este stage'}</button>`:''}
  <div class="row"><button class="sm" data-act="dupEl">Duplicar</button><button class="sm ghost" data-act="delEl">Borrar</button></div></div>`;
 }
 let drag=null;
@@ -560,7 +561,9 @@ function vShoot(){
  $('#view').innerHTML=`<div class="row" style="margin-bottom:14px">
   <label style="flex:1 1 180px">Stage<select data-ch="pickStage">${m.stages.length?opts(m.stages.map(s=>[s.id,s.name]),S.stageId):'<option>Sin stages</option>'}</select></label>
   ${squads.length?`<label style="flex:0 1 120px">Squad<select data-ch="fSquad"><option value="">Todos</option>${opts(squads.map(q=>[q,'Squad '+q]),S.squad)}</select></label>`:''}
-  <label style="flex:1 1 200px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map((s,i)=>[s.id,`${i+1}. ${s.name}${sqOf(s.id)?' [Sq '+sqOf(s.id)+']':''} · ${s.div} ${s.pf}${catOf(s)!=='Overall'?' · '+s.cat:''}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label></div>
+  <label style="flex:1 1 200px">Tirador<select data-ch="pickShooter">${part.length?opts(part.map((s,i)=>[s.id,`${i+1}. ${s.name}${sqOf(s.id)?' [Sq '+sqOf(s.id)+']':''} · ${s.div} ${s.pf}${catOf(s)!=='Overall'?' · '+s.cat:''}`]),S.shooterId):'<option>Sin participantes</option>'}</select></label>
+  ${(m.shooterIds||[]).length>1?'<button class="sm" data-act="shuffle" style="align-self:end" title="Sortear el orden de tiro de la etapa">🎲 Sortear orden</button>':''}</div>
+  ${(m.shooterIds||[]).length>1?`<p class="muted" style="margin:-6px 0 10px">Orden: ${(m.shooterIds||[]).map(SH).filter(Boolean).map((s,i)=>`${i+1}. ${esc(s.name)}`).join(' · ')}</p>`:''}
  ${!part.length?'<p class="muted">Marcá los participantes del match en la pestaña Matches.</p>':''}
  ${S.editId?'<div class="notime" style="color:#2f6fb0">✎ Estás EDITANDO una pasada guardada — "Guardar cambios" la actualiza (no crea una nueva).</div>':''}
  <div class="two">
@@ -599,7 +602,7 @@ function updateTotals(){const st=ST(),sh=SH(S.shooterId),el=$('#scp .tot');if(!s
 function vScore(){
  const p=$('#scp'),st=ST(),sh=SH(S.shooterId);if(!p)return;
  if(!st){p.innerHTML='<p class="muted">Sin stage.</p>';return}
- const sc_=st.els.filter(e=>T[e.t].k);
+ const sc_=st.els.filter(e=>T[e.t].k&&!e.off);
  if(!sc_.length){p.innerHTML='<p class="muted">Esta stage no tiene blancos. Dibujalos en la pestaña Stage.</p>';return}
  const pf=sh?.pf||'Minor',c=calc(st,sc,pf),t=curTime(),hf=t>0?c.pts/t:0,noTime=!(t>0);
  const rows=sc_.map(e=>{const k=T[e.t].k,v=sc[e.id];let ctl='';
@@ -788,7 +791,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v30';
+const APP_VER='v31';
 function vHelp(){
  $('#view').innerHTML=`<h2>Ayuda</h2>
  <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
@@ -847,14 +850,17 @@ function onBytes(u){
   if(!L){for(let i=3;i<b.length-1;i++)if(b[i]===0xF9&&b[i+1]===0xF8){L=i+2;break}if(!L)return}
   if(b.length<L)return;const f=b.splice(0,L);if(f[L-2]===0xF9&&f[L-1]===0xF8)onFrame(f)}
 }
+let idleTimer=null;
+function armIdle(){clearTimeout(idleTimer);idleTimer=setTimeout(()=>{if(live.state==='run'&&live.shots.length){live.state='done';if(S.view==='shoot')vTimer();toast('⏱ Pasada cerrada sola (2 min sin tiros). Revisá, puntuá y guardá.')}},120000)}
+function clearIdle(){clearTimeout(idleTimer)}
 function onFrame(f){
  if(f[2]===0x34)startString('timer');
- else if(f[2]===0x36){if(live.state!=='run')startString('timer');live.shots.push(f[4]*1000+f[5]*10);manualT='';const mi=$('#manT');if(mi)mi.value='';vTimer();vScore()}
- else if(f[2]===0x18){live.state='done';vTimer();toast('Pasada terminada: '+f2(curTime())+' s')}
+ else if(f[2]===0x36){if(live.state!=='run')startString('timer');live.shots.push(f[4]*1000+f[5]*10);manualT='';const mi=$('#manT');if(mi)mi.value='';armIdle();vTimer();vScore()}
+ else if(f[2]===0x18){live.state='done';clearIdle();vTimer();toast('Pasada terminada: '+f2(curTime())+' s')}
 }
 function startString(src){
  if(live.shots.length&&live.state!=='idle'&&!live.saved)toast('La pasada anterior no se guardó');
- live={shots:[],state:'run',src};sc={};manualT='';const mi=$('#manT');if(mi)mi.value='';
+ live={shots:[],state:'run',src};sc={};manualT='';const mi=$('#manT');if(mi)mi.value='';armIdle();
  if(S.view==='shoot'){vTimer();vScore();redrawScoreMap()}
 }
 function redrawScoreMap(){const st=ST(),s=$('#smap');if(st&&s)s.innerHTML=drawInner(st,{score:true})}
@@ -902,6 +908,7 @@ const ACT={
  addEl:b=>{const st=ST(),t=b.dataset.t,n=st.els.length;const e={id:uid(),t,x:Math.min(st.w-1,2+(n*1.5)%(st.w-3)),y:Math.min(st.h-1,2+Math.floor(n*1.5/(st.w-3))*1.5),r:0,label:nextLabel(st,t)};if(T[t].len)e.len=T[t].len;if(T[t].hits)e.hits=T[t].hits;st.els.push(e);S.sel=e.id;saveMatch();redrawMap();vProps()},
  rot:b=>{const e=ST().els.find(x=>x.id===S.sel);e.r=((e.r||0)+ +b.dataset.d+360)%360;saveMatch();redrawMap();vProps()},
  dupEl:()=>{const st=ST(),e=st.els.find(x=>x.id===S.sel),c={...e,id:uid(),x:Math.min(st.w,e.x+1),label:e.label?nextLabel(st,e.t):''};st.els.push(c);S.sel=c.id;saveMatch();redrawMap();vProps()},
+ toggleEl:()=>{const e=ST().els.find(x=>x.id===S.sel);if(e){e.off=!e.off;saveMatch();redrawMap();vProps();stSum()}},
  delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
  delPhoto:()=>{const st=ST();if(st){delete st.photo;saveMatch();render()}},
  hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;b.parentElement.querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.z===a[i]));updateTotals();redrawScoreMap()},
@@ -920,7 +927,7 @@ const ACT={
  shuffle:()=>{const a=M().shooterIds;for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}saveMatch();render();toast('Orden sorteado')},
  sortSquad:()=>{const m=M(),sq=m.squads||{};m.shooterIds.sort((a,b)=>String(sq[a]||'~~').localeCompare(String(sq[b]||'~~'),undefined,{numeric:true,sensitivity:'base'}));saveMatch();render();toast('Ordenado por squad')},
  dq:b=>{const m=M(),id=b.dataset.id,s=SH(id);m.dq=m.dq||{};if(m.dq[id]){delete m.dq[id];saveMatch();render();cloudMark();toast('DQ quitado');return}let reason=null;try{reason=prompt('Motivo de la descalificación (DQ) de '+(s?.name||'')+':','')}catch(e){reason=''}if(reason===null)return;m.dq[id]=reason.trim()||'DQ';saveMatch();render();cloudMark();toast(s?.name+' descalificado (DQ)')},
- resetStr:()=>{simT.forEach(clearTimeout);live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
+ resetStr:()=>{simT.forEach(clearTimeout);clearIdle();live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
  undoRun:async()=>{const m=M();const last=[...D.runs].filter(r=>!m||r.matchId===m.id).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer en este match');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
  saveRun:async()=>{
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
@@ -929,7 +936,9 @@ const ACT={
   if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||''});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();cloudMark();return}
   const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||'',createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
-  if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id}
+  if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id;
+   const ids=(m.shooterIds||[]).filter(SH);const stDone=ids.length&&ids.every(id=>D.runs.some(x=>x.matchId===m.id&&x.stageId===st.id&&x.shooterId===id));
+   if(stDone){const idx=m.stages.findIndex(x=>x.id===st.id),nx=m.stages[idx+1];if(nx){S.stageId=nx.id;S.shooterId=ids[0];setTimeout(()=>toast('Stage completo → pasás a '+nx.name),400)}else setTimeout(()=>toast('¡Match completo! Todos los stages terminados'),400)}}
   live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();
   const g=await getGeo();if(g){r.geo=g;if(!m.geo){m.geo=g;Store.put('matches',m)}}
   await Store.put('runs',r);cloudMark();
@@ -965,6 +974,7 @@ const CH={
  toggleShooter:b=>{const m=M(),id=b.dataset.id;m.shooterIds=(m.shooterIds||[]).filter(x=>x!==id);if(b.checked)m.shooterIds.push(id);saveMatch()},
  shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
  shShare:b=>{const s=SH(b.dataset.id);s.share=b.checked;if(s.share&&!s.token)s.token=tok();Store.put('shooters',s);if(s.share)cloudMark();render()},
+ tplName:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(t){t.name=b.value;Store.put('stages',t)}},
  cloudBase:b=>{localStorage.setItem('timeripsc_cloudbase',b.value.trim())},
  cloudKey:b=>{localStorage.setItem('timeripsc_upkey',b.value.trim())},
  shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},
