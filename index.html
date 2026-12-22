@@ -316,7 +316,7 @@ function buildCloudPayload(){const shooters=[],matches=[],mdone={};
   const mids=[...new Set(D.runs.filter(r=>r.shooterId===s.id).map(r=>r.matchId))];
   const sMatches=mids.map(mid=>{const m=D.matches.find(x=>x.id===mid);if(!m)return null;if(!m.mtoken)m.mtoken=tok();const st=shooterStats(s.id,mid);
     return{matchId:mid,mtoken:m.mtoken,matchName:m.name,date:m.date,place:m.place||'',current:mid===S.matchId,stats:statOut(st),
-     runs:(st?st.runs:[]).map(r=>({stageName:r.stageName,time:r.time,points:r.points,hf:r.hf,tot:r.tot,shots:r.shots||[],cond:r.cond||''}))}}).filter(Boolean);
+     runs:(st?st.runs:[]).map(r=>({stageName:r.stageName,time:r.time,points:r.points,hf:r.hf,tot:r.tot,shots:r.shots||[],cond:r.cond||'',date:r.createdAt}))}}).filter(Boolean);
   shooters.push({token:s.token,name:s.name,div:s.div,pf:s.pf,cat:catOf(s),general:statOut(shooterStats(s.id,null)),matches:sMatches});
   for(const sm of sMatches){if(mdone[sm.matchId])continue;mdone[sm.matchId]=1;const m=D.matches.find(x=>x.id===sm.matchId);const R=results(m,'','');
    matches.push({mtoken:m.mtoken,matchId:m.id,name:m.name,date:m.date,place:m.place||'',ranking:R.ov.map(o=>({pos:o.pos,name:o.name,div:o.div,cat:catOf(SH(o.sid)),pts:o.pts,pct:o.pct})),
@@ -410,7 +410,7 @@ function vMatches(){
   <div class="row" style="margin-top:10px"><label style="flex:2 1 200px">Lugar / club<input data-ch="mF" data-f="place" value="${esc(m.place||'')}" placeholder="Nombre del polígono"></label>
   <div class="geo" style="flex:1 1 200px">Ubicación: ${geoLink(m.geo)}<br><button class="sm" data-act="matchGeo">Tomar ubicación GPS</button></div></div>
   <h3>Stages</h3>
-  <div class="list">${m.stages.map(s=>`<div class="item" style="cursor:default"><span><b>${esc(s.name)}</b><br><span class="muted">${minRounds(s)} disparos mín. · ${stageMax(s)} pts máx.</span></span><span class="row"><button class="sm" data-act="editStage" data-id="${esc(s.id)}">Dibujar</button><button class="sm ghost" data-act="delStage" data-id="${esc(s.id)}">Borrar</button></span></div>`).join('')||'<p class="muted">Sin stages todavía.</p>'}</div>
+  <div class="list">${m.stages.map(s=>`<div class="item" style="cursor:default"><span><input data-ch="stName" data-id="${esc(s.id)}" value="${esc(s.name)}" title="Renombrar etapa" style="font-weight:700;max-width:200px"><br><span class="muted">${minRounds(s)} disparos mín. · ${stageMax(s)} pts máx.</span></span><span class="row"><button class="sm" data-act="editStage" data-id="${esc(s.id)}">Dibujar</button><button class="sm ghost" data-act="delStage" data-id="${esc(s.id)}">Borrar</button></span></div>`).join('')||'<p class="muted">Sin stages todavía.</p>'}</div>
   <form class="row" data-sub="addStage" style="margin-top:10px"><label style="flex:1">Nueva stage<input id="nsName" placeholder="Stage ${m.stages.length+1}"></label><button>Agregar stage</button></form>
   ${(D.stages||[]).length?`<details style="margin-top:10px"><summary>📚 Biblioteca de stages (${D.stages.length}) — reusar dibujos guardados</summary>
    <div class="list" style="margin-top:8px">${D.stages.map(t=>`<div class="item" style="cursor:default"><span><input data-ch="tplName" data-id="${esc(t.id)}" value="${esc(t.name)}" style="font-weight:700;max-width:180px" title="Renombrar"><br><span class="muted">${t.w}×${t.h} m · ${(t.els||[]).length} piezas${t.photo?' · con foto':''}${t.cond?' · Cond. '+t.cond:''}</span></span><span class="row"><button class="sm" data-act="addTpl" data-id="${esc(t.id)}">Agregar a este match</button><button class="sm ghost" data-act="delTpl" data-id="${esc(t.id)}">Borrar</button></span></div>`).join('')}</div></details>`:'<p class="muted" style="margin-top:6px">Tip: dentro de una stage (Dibujar) podés tocar <b>💾 Guardar en biblioteca</b> para reusar el dibujo otro día.</p>'}
@@ -470,7 +470,7 @@ function vStage(){
  const m=M(),st=ST();
  if(!m){$('#view').innerHTML='<div class="empty">Primero creá un match en la pestaña Matches.</div>';return}
  if(!st){$('#view').innerHTML=`<h2>Stage</h2>${m.stages.length?`<div class="list">${m.stages.map(s=>`<button class="item" data-act="editStage" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span class="muted">Dibujar</span></button>`).join('')}</div>`:'<div class="empty">Este match no tiene stages. Agregalas en Matches.</div>'}`;return}
- $('#view').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(st.name)}</h2>
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><input data-ch="stName" value="${esc(st.name)}" title="Nombre de la etapa (editable)" style="font-size:20px;font-weight:800;max-width:280px;flex:1 1 180px">
  <div class="row"><label>Stage<select data-ch="pickStage">${opts(m.stages.map(s=>[s.id,s.name]),st.id)}</select></label>
  <label style="width:90px">Ancho m<input type="number" min="5" max="60" data-ch="stF" data-f="w" value="${st.w}"></label>
  <label style="width:90px">Largo m<input type="number" min="5" max="60" data-ch="stF" data-f="h" value="${st.h}"></label>
@@ -975,6 +975,7 @@ const CH={
  shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
  shShare:b=>{const s=SH(b.dataset.id);s.share=b.checked;if(s.share&&!s.token)s.token=tok();Store.put('shooters',s);if(s.share)cloudMark();render()},
  tplName:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(t){t.name=b.value;Store.put('stages',t)}},
+ stName:b=>{const m=M(),id=b.dataset.id||S.stageId,st=m?.stages.find(x=>x.id===id);if(st){st.name=b.value;saveMatch()}},
  cloudBase:b=>{localStorage.setItem('timeripsc_cloudbase',b.value.trim())},
  cloudKey:b=>{localStorage.setItem('timeripsc_upkey',b.value.trim())},
  shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},

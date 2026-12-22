@@ -24,6 +24,7 @@
  .pill{display:inline-block;background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px}
  .muted{color:var(--mute)}
  a.btn{display:inline-block;background:var(--band);color:#fff;text-decoration:none;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;margin-top:8px}
+ a.back{display:block;background:var(--acc);color:#fff;text-decoration:none;padding:11px 16px;border-radius:12px;font-size:15px;font-weight:700;text-align:center;margin-bottom:12px}
  .splits{font-size:12px;color:var(--mute)}
  .foot{text-align:center;color:var(--mute);font-size:12px;margin:18px 0}
  .err{text-align:center;padding:40px 16px;color:var(--mute)}
@@ -46,25 +47,54 @@ async function load(){
 function fail(msg){$('#app').innerHTML=`<div class="err">${esc(msg||'No encontramos tus datos todavía. Pedile a la organización que los suba.')}</div>`}
 function stat(o){return `<div class="tot"><div>Reps<b>${o.reps||0}</b></div><div class="hf">Mejor HF<b>${(o.bestHF||0).toFixed(3)}</b></div><div>HF prom<b>${(o.avgHF||0).toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(o.bestTime)}</b></div><div>Tiempo prom<b>${f2(o.avgTime)}</b></div>${o.bestFirst!=null?`<div>1er disp.<b>${f2(o.bestFirst)}</b></div>`:''}</div>`}
 function runsTable(runs){return `<table><thead><tr><th>Stage</th><th class="n">Tiempo</th><th class="n">Pts</th><th class="n">HF</th><th class="n">A/C/D</th></tr></thead><tbody>${runs.map(r=>`<tr><td>${esc(r.stageName)}${r.shots&&r.shots.length?`<div class="splits">1º ${f2(r.shots[0]/1000)}${r.shots.slice(1).map((s,i)=>` · +${f2((s-r.shots[i])/1000)}`).join('')}</div>`:''}</td><td class="n">${f2(r.time)}</td><td class="n">${r.points}</td><td class="n">${(r.hf||0).toFixed(3)}</td><td class="n">${r.tot?`${r.tot.A}/${r.tot.C}/${r.tot.D}`:''}</td></tr>`).join('')}</tbody></table>`}
+function lineChart(vals,o){const fmt=o.fmt||(x=>x.toFixed(2)),color=o.color||'#e4572e';
+ const pts=vals.map((v,i)=>({v,i})).filter(p=>p.v!=null&&!isNaN(p.v));
+ if(pts.length<2)return '';
+ const W=600,H=120,P=18,n=vals.length;
+ const vmin=Math.min(...pts.map(p=>p.v)),vmax=Math.max(...pts.map(p=>p.v));
+ const lo=vmin===vmax?vmin-1:vmin,hi=vmin===vmax?vmax+1:vmax;
+ const X=i=>P+(n<=1?0:(i/(n-1))*(W-2*P)),Y=v=>H-P-((v-lo)/(hi-lo))*(H-2*P);
+ const dd=pts.map((p,k)=>(k?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
+ const dots=pts.map(p=>`<circle cx="${X(p.i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3" fill="${color}"/>`).join('');
+ const last=pts[pts.length-1].v,best=o.lowerBetter?vmin:vmax;
+ return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${esc(o.label)}</b><span class="muted">último ${fmt(last)} · mejor ${fmt(best)}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:rgba(127,127,127,.08);border-radius:8px"><path d="${dd}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div>`;}
+function progressSection(matches){
+ const all=[];matches.forEach(mt=>(mt.runs||[]).forEach(r=>all.push(r)));
+ all.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+ if(all.length<2)return '';
+ const hf=all.map(r=>r.hf),tm=all.map(r=>r.time);
+ const byStage={};all.forEach(r=>{(byStage[r.stageName]=byStage[r.stageName]||[]).push(r)});
+ const rows=Object.entries(byStage).map(([name,rs])=>{const hfs=rs.map(r=>r.hf),tms=rs.map(r=>r.time);return{name,n:rs.length,bestHF:Math.max(...hfs),bestT:Math.min(...tms),trend:rs.length>1?rs[rs.length-1].hf-rs[0].hf:0}}).sort((a,b)=>b.n-a.n);
+ return `<div class="card"><h2>📈 Mi progreso</h2>
+  ${lineChart(hf,{label:'Hit factor (todas mis pasadas)',color:'#e4572e',fmt:x=>x.toFixed(2),lowerBetter:false})}
+  ${lineChart(tm,{label:'Tiempo (s)',color:'#2f6fb0',fmt:x=>x.toFixed(2),lowerBetter:true})}
+  <h3>Por stage (la misma stage en distintas fechas)</h3>
+  <table><thead><tr><th>Stage</th><th class="n">Veces</th><th class="n">Mejor HF</th><th class="n">Mejor tiempo</th><th>Tendencia</th></tr></thead><tbody>
+  ${rows.map(s=>`<tr><td>${esc(s.name)}</td><td class="n">${s.n}</td><td class="n">${s.bestHF.toFixed(3)}</td><td class="n">${f2(s.bestT)}</td><td>${s.n<2?'<span class="muted">—</span>':s.trend>0.05?'<span style="color:#1f9d55">▲ mejoró</span>':s.trend<-0.05?'<span style="color:#c62828">▼ bajó</span>':'<span class="muted">→ igual</span>'}</td></tr>`).join('')}
+  </tbody></table>
+  <p class="muted">Todas tus pasadas de todos los matches, en orden de fecha. Si repetís una stage, acá ves si mejoraste.</p></div>`;}
 function renderShooter(d){
  const matches=(d.matches||[]).slice().sort((a,b)=>(b.current?1:0)-(a.current?1:0)||(b.date||'').localeCompare(a.date||''));
  $('#app').innerHTML=`<div class="band"><h1>${esc(d.name||'Tirador')}</h1><div class="sub">${esc(d.div||'')} ${esc(d.pf||'')}${d.cat&&d.cat!=='Overall'?' · '+esc(d.cat):''}</div></div>
  <div class="card"><h2>Estadísticas generales</h2>${stat(d.general||{})}</div>
+ ${progressSection(matches)}
  ${matches.map(mt=>`<div class="card${mt.current?' cur':''}"><h2>${esc(mt.matchName)}${mt.current?'<span class="pill">Ahora</span>':''}</h2>
    <div class="muted">${esc(mt.date||'')}${mt.place?' · '+esc(mt.place):''}</div>
    ${stat(mt.stats||{})}
    ${mt.runs&&mt.runs.length?`<h3>Mis pasadas</h3>${runsTable(mt.runs)}`:'<p class="muted">Sin pasadas todavía.</p>'}
-   ${mt.mtoken?`<a class="btn" href="?m=${encodeURIComponent(mt.mtoken)}">Ver resultados del match →</a>`:''}
+   ${mt.mtoken?`<a class="btn" href="?t=${encodeURIComponent(qp.get('t')||'')}&m=${encodeURIComponent(mt.mtoken)}">Ver ranking del match →</a>`:''}
   </div>`).join('')||'<div class="card muted">Todavía no hay matches cargados.</div>'}
- <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor<br>Actualizado ${esc(rel(d.updated))} · se refresca solo cada 20 s</div>`;
+ <div style="text-align:center;margin-top:10px"><button onclick="load()" style="background:var(--band);color:#fff;border:none;border-radius:999px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer">🔄 Actualizar ahora</button></div>
+ <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor<br>Actualizado ${esc(rel(d.updated))} · se actualiza sola cada 10 s</div>`;
 }
 function renderMatch(d){
- $('#app').innerHTML=`<div class="band"><h1>${esc(d.name||'Match')}</h1><div class="sub">${esc(d.date||'')}${d.place?' · '+esc(d.place):''} · Resultados</div></div>
+ $('#app').innerHTML=`${qp.get('t')?`<a class="back" href="?t=${encodeURIComponent(qp.get('t'))}">← Volver a mis estadísticas</a>`:''}
+ <div class="band"><h1>${esc(d.name||'Match')}</h1><div class="sub">${esc(d.date||'')}${d.place?' · '+esc(d.place):''} · Resultados del match</div></div>
  <div class="card"><h2>General</h2>${(d.ranking&&d.ranking.length)?`<table><thead><tr><th>#</th><th>Tirador</th><th>Div</th><th class="n">Puntos</th><th class="n">%</th></tr></thead><tbody>${d.ranking.map(o=>`<tr><td>${o.pos}</td><td>${esc(o.name)}</td><td>${esc(o.div||'')}</td><td class="n">${(o.pts||0).toFixed(2)}</td><td class="n">${(o.pct||0).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Sin resultados.</p>'}</div>
  ${(d.stages||[]).map(st=>`<div class="card"><h2>${esc(st.name)}</h2><table><thead><tr><th>#</th><th>Tirador</th><th class="n">Tiempo</th><th class="n">HF</th><th class="n">%</th></tr></thead><tbody>${(st.rows||[]).map(x=>`<tr><td>${x.pos}</td><td>${esc(x.name)}</td><td class="n">${f2(x.time)}</td><td class="n">${(x.hf||0).toFixed(3)}</td><td class="n">${(x.pct||0).toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`).join('')}
- ${qp.get('t')?`<a class="btn" href="?t=${encodeURIComponent(qp.get('t'))}">← Volver a lo mío</a>`:''}
+ ${qp.get('t')?`<a class="back" href="?t=${encodeURIComponent(qp.get('t'))}">← Volver a mis estadísticas</a>`:''}
  <div class="foot">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor</div>`;
 }
 load();
-setInterval(load, 20000); // auto-refresco cada 20 s
+setInterval(load, 10000); // auto-refresco cada 10 s
 </script></body></html>
