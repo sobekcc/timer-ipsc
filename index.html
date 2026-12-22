@@ -68,10 +68,10 @@ nav button.on{color:#fff;border-bottom-color:var(--acc)}
   <button id="btBtn" class="pri" data-act="btConnect">Conectar timer</button>
 </header>
 <nav id="nav">
-  <button data-act="nav" data-v="shoot">Tirar</button>
-  <button data-act="nav" data-v="stage">Stage</button>
-  <button data-act="nav" data-v="matches">Matches</button>
-  <button data-act="nav" data-v="shooters">Tiradores</button>
+  <button data-act="nav" data-v="matches">1 · Match</button>
+  <button data-act="nav" data-v="shooters">2 · Tiradores</button>
+  <button data-act="nav" data-v="stage">3 · Stage</button>
+  <button data-act="nav" data-v="shoot">4 · Tirar</button>
   <button data-act="nav" data-v="results">Resultados</button>
   <button data-act="nav" data-v="history">Historial</button>
   <button data-act="nav" data-v="help">Ayuda</button>
@@ -395,7 +395,8 @@ function render(){
 function vMatches(){
  const m=M();
  $('#view').innerHTML=`<div class="two">
- <div><h2>Matches</h2>
+ <div><h2>Match</h2>
+  <p class="muted" style="margin:-6px 0 12px">Pasos (pestañas de arriba): <b>1·Match</b> creás el match, sus stages y el orden de tiro → <b>2·Tiradores</b> cargás la gente → <b>3·Stage</b> dibujás el plano → <b>4·Tirar</b> con el timer. Al final: Resultados y el Historial.</p>
   <form class="card row" data-sub="newMatch" style="margin-bottom:14px">
    <label style="flex:2 1 180px">Nombre<input id="nmName" required placeholder="Práctica sábado"></label>
    <label style="flex:1 1 140px">Fecha<input id="nmDate" type="date" value="${today()}"></label>
@@ -791,7 +792,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v31';
+const APP_VER='v32';
 function vHelp(){
  $('#view').innerHTML=`<h2>Ayuda</h2>
  <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
@@ -879,7 +880,7 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 
 /* ---------- acciones ---------- */
 const ACT={
- nav:b=>{S.view=b.dataset.v;render();scrollTo(0,0)},
+ nav:b=>{if(S.editId&&b.dataset.v!=='shoot'){S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';toast('Edición cancelada al salir')}S.view=b.dataset.v;render();scrollTo(0,0)},
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
  cloudUp:()=>cloudSync(true),
  report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
@@ -1013,7 +1014,7 @@ async function start(h){
  if(h?.S){Object.assign(S,h.S);live=h.live||live;sc=h.sc||{};manualT=h.manualT||'';obsT=h.obsT||''}
  render();await Store.init();
  for(const c of['shooters','matches','runs','stages'])try{D[c]=await Store.load(c)}catch(e){toast('No se pudieron leer los datos')}
- ready=true;if(!M())S.matchId=sortedMatches()[0]?.id||null;render();
+ ready=true;if(!M())S.matchId=sortedMatches()[0]?.id||null;if(!D.matches.length)S.view='matches';render();
  if(localStorage.getItem('timeripsc_clouddirty')&&navigator.onLine)setTimeout(()=>cloudSync(),1500);
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
