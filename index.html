@@ -188,7 +188,9 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
  <p class="muted" style="margin:0 0 12px">El tirador lo escanea con la cámara del celular para ver sus estadísticas.</p>
  <div id="qrBox" style="display:flex;justify-content:center"></div>
  <input id="qrUrl" readonly style="width:100%;margin-top:10px;font-size:11px;text-align:center">
- <div class="row" style="margin-top:12px;justify-content:center"><button data-act="copyQr">Copiar link</button><button class="pri" data-act="closeQr">Cerrar</button></div>
+ <p class="muted" style="margin:10px 0 0;font-size:12px">Mandale el <b>link</b> para que lo abra sin escanear:</p>
+ <div class="row" style="margin-top:6px;justify-content:center"><button data-act="qrWa" style="background:#1f9d55;color:#fff">📲 WhatsApp</button><button data-act="qrMail" style="background:#2f6fb0;color:#fff">✉️ Mail</button><button data-act="copyQr">Copiar link</button></div>
+ <div class="row" style="margin-top:10px;justify-content:center"><button class="pri" data-act="closeQr">Cerrar</button></div>
 </div></div>
 <div id="gate"><div>
  <p style="font-weight:800;font-size:20px;margin:0">Timer <span style="color:var(--acc)">IPSC</span></p>
@@ -312,14 +314,14 @@ function autoSaveSoon(){if(!autoHandle)return;clearTimeout(autoTimer);autoTimer=
 const tok=()=>crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):(uid()+uid()+uid());
 const cloudCfg=()=>({base:(localStorage.getItem('timeripsc_cloudbase')||'').replace(/\/+$/,''),key:localStorage.getItem('timeripsc_upkey')||''});
 const statOut=st=>st?{reps:st.n,bestHF:st.bestHF,avgHF:st.avgHF,bestTime:st.bestTime,avgTime:st.avgTime,bestFirst:st.bestFirst}:{};
-function buildCloudPayload(){const shooters=[],matches=[],mdone={};
+function buildCloudPayload(){const shooters=[],matches=[],mdone={};const verRank=CFG.qrRanking!==false;
  for(const s of D.shooters){if(!s.share)continue;if(!s.token)s.token=tok();
   const mids=[...new Set(D.runs.filter(r=>r.shooterId===s.id).map(r=>r.matchId))];
   const sMatches=mids.map(mid=>{const m=D.matches.find(x=>x.id===mid);if(!m)return null;if(!m.mtoken)m.mtoken=tok();const st=shooterStats(s.id,mid);
-    return{matchId:mid,mtoken:m.mtoken,matchName:m.name,date:m.date,place:m.place||'',current:mid===S.matchId,stats:statOut(st),
+    return{matchId:mid,mtoken:verRank?m.mtoken:'',matchName:m.name,date:m.date,place:m.place||'',current:mid===S.matchId,stats:statOut(st),
      runs:(st?st.runs:[]).map(r=>({stageName:r.stageName,time:r.time,points:r.points,hf:r.hf,tot:r.tot,shots:r.shots||[],cond:r.cond||'',date:r.createdAt}))}}).filter(Boolean);
   shooters.push({token:s.token,name:s.name,div:s.div,pf:s.pf,cat:catOf(s),general:statOut(shooterStats(s.id,null)),matches:sMatches});
-  for(const sm of sMatches){if(mdone[sm.matchId])continue;mdone[sm.matchId]=1;const m=D.matches.find(x=>x.id===sm.matchId);const R=results(m,'','');
+  if(verRank)for(const sm of sMatches){if(mdone[sm.matchId])continue;mdone[sm.matchId]=1;const m=D.matches.find(x=>x.id===sm.matchId);const R=results(m,'','');
    matches.push({mtoken:m.mtoken,matchId:m.id,name:m.name,date:m.date,place:m.place||'',ranking:R.ov.map(o=>({pos:o.pos,name:o.name,div:o.div,cat:catOf(SH(o.sid)),pts:o.pts,pct:o.pct})),
     stages:R.stages.map(({st,rows})=>({name:st.name,rows:rows.map(x=>({pos:x.pos,name:x.nm,time:x.r.time,hf:x.r.hf,pct:x.pct}))}))});}}
  for(const s of D.shooters)if(s.share&&s.token)Store.put('shooters',s);
@@ -348,7 +350,7 @@ addEventListener('online',()=>{if(localStorage.getItem('timeripsc_clouddirty'))c
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
 let sc={};
-let manualT='';let obsT='';let photos=[];
+let manualT='';let obsT='';let photos=[];let qrShare=null;
 let ready=false;
 
 const Store={db:null,
@@ -690,19 +692,21 @@ function vReport(){
  if(!m||!st){$('#view').innerHTML=`<div class="empty">Sin datos para el informe. <button class="pri" data-act="nav" data-v="results">Volver</button></div>`;return}
  const sh=SH(sid),nm=sh?.name||st.runs[0].shooterName;
  const hf=st.runs.map(r=>r.hf),first=st.runs.map(r=>r.shots?.length?r.shots[0]/1000:null),split=st.runs.map(r=>{const s=r.shots;return s&&s.length>1?(s[s.length-1]-s[0])/1000/(s.length-1):null});
+ const ymM=(m.date||'').slice(0,7),tirosMes=D.runs.filter(r=>r.shooterId===sid&&(r.createdAt||'').slice(0,7)===ymM).reduce((a,r)=>a+((r.shots||[]).length),0);
  const trTxt=st.trend>0.05?'<b style="color:#1f9d55">mejoró ▲</b>':st.trend<-0.05?'<b style="color:#c62828">bajó ▼</b>':'<b>se mantuvo →</b>';
  $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><span class="row" style="gap:8px">${evoListo()?'<button class="sm pri" data-act="evoReport" title="Enviar automático por Evolution (sin abrir WhatsApp)">📲 Auto</button>':''}<button class="sm" data-act="waReport">WhatsApp</button><button class="sm" data-act="mailReport">Mail</button><button class="pri" data-act="printReport">🖨 Imprimir / PDF</button></span></div>
  <div id="report">
   <div style="background:#1d2327;color:#fff;padding:14px 16px;border-radius:12px"><div style="font-size:22px;font-weight:800;color:#e4572e">Informe del tirador</div><div style="font-size:15px">${esc(nm)} · ${esc(sh?.div||st.runs[0].div)} ${esc(sh?.pf||st.runs[0].pf)}${catOf(sh)!=='Overall'?' · '+esc(catOf(sh)):''}</div><div style="opacity:.85;font-size:12px;margin-top:2px">${esc(m.name)} · ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</div></div>
   <div class="tot" style="margin-top:12px"><div>Reps<b>${st.n}</b></div><div class="hf">Mejor HF<b>${st.bestHF.toFixed(3)}</b></div><div>HF prom<b>${st.avgHF.toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(st.bestTime)}</b></div><div>Tiempo prom<b>${f2(st.avgTime)}</b></div><div>1er disp.<b>${st.bestFirst!=null?f2(st.bestFirst):'–'}</b></div></div>
   <p class="muted">En esta práctica el tirador ${trTxt} (promedio de hit factor del inicio vs. el final).</p>
+  ${tirosMes?`<p class="muted">🎯 Tiros disparados en el mes del match (cortesía): <b>${tirosMes}</b></p>`:''}
   <h3>Evolución</h3>
   ${lineChart(hf,{label:'Hit factor',color:'#e4572e',fmt:x=>x.toFixed(2),lowerBetter:false})}
   ${lineChart(first,{label:'Primer disparo (s)',color:'#2f6fb0',fmt:x=>x.toFixed(2),lowerBetter:true})}
   ${lineChart(split,{label:'Split promedio (s)',color:'#1f9d55',fmt:x=>x.toFixed(2),lowerBetter:true})}
   <h3>Todas las pasadas</h3>
   <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Fecha/hora</th><th>Stage</th><th class="n">Tiempo</th><th class="n">Pts</th><th class="n">HF</th><th class="n">A/C/D</th><th class="n">M/NS/PE</th><th class="n">1er</th></tr></thead><tbody>
-  ${st.runs.map((r,i)=>`<tr><td>${i+1}</td><td>${fmtDT(r.createdAt)}</td><td>${esc(r.stageName)}</td><td class="n">${f2(r.time)}</td><td class="n">${r.points}</td><td class="n">${r.hf.toFixed(4)}</td><td class="n">${r.tot.A}/${r.tot.C}/${r.tot.D}</td><td class="n">${r.tot.M}/${r.tot.NS}/${r.tot.PE}</td><td class="n">${r.shots?.length?f2(r.shots[0]/1000):'–'}</td></tr>`).join('')}
+  ${[...st.runs].sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).map((r,i)=>`<tr><td>${i+1}</td><td>${fmtDT(r.createdAt)}</td><td>${esc(r.stageName)}</td><td class="n">${f2(r.time)}</td><td class="n">${r.points}</td><td class="n">${r.hf.toFixed(4)}</td><td class="n">${r.tot.A}/${r.tot.C}/${r.tot.D}</td><td class="n">${r.tot.M}/${r.tot.NS}/${r.tot.PE}</td><td class="n">${r.shots?.length?f2(r.shots[0]/1000):'–'}</td></tr>`).join('')}
   </tbody></table></div>
   <p class="muted" style="margin-top:12px">Timer IPSC — Tiro Federal de Campana · @tirodeportivoflor</p>
  </div>`;
@@ -827,9 +831,9 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v38';
+const APP_VER='v39';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
-const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
+const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true,qrRanking:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
 function setCfg(k,v){CFG[k]=v;localStorage.setItem('timeripsc_cfg',JSON.stringify(CFG))}
 function cfgItem(k,titulo,desc){return `<div style="padding:10px 0;border-top:1px solid rgba(255,255,255,.08)"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ch="cfg" data-k="${k}" ${CFG[k]?'checked':''} style="margin-top:3px;width:20px;height:20px;flex:0 0 auto"><span><b>${titulo}</b><br><span class="muted">${desc}</span></span></label></div>`}
@@ -842,7 +846,7 @@ function vHelp(){
   <p class="muted">Versión instalada: <b>${APP_VER}</b>. Si ves algo viejo o faltan funciones nuevas, tocá actualizar (necesita internet un momento). Se vuelve a abrir con la última versión.</p>
   <button class="pri" data-act="updateApp">Buscar actualización</button></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">☁️ Nube (QR por tirador)</h3>
-  <p class="muted">Cuando hay internet, sube las estadísticas. Cada tirador marcado como <b>Compartir</b> (en Tiradores) tiene un <b>QR</b> para ver lo suyo. Configurá una vez:</p>
+  <p class="muted">Cuando hay internet, sube las estadísticas. Cada tirador marcado como <b>Compartir</b> (en Tiradores) tiene un <b>QR</b> para ver lo suyo. Desde el botón <b>QR</b> podés <b>mandarle el link</b> por WhatsApp o Mail (no hace falta que escanee). Qué ve el tirador —<b>solo lo suyo</b> o <b>también el ranking de todos</b>— se elige en <b>Configuración</b>. Configurá una vez:</p>
   <label>Dirección del sitio (Netlify)<input data-ch="cloudBase" value="${esc(localStorage.getItem('timeripsc_cloudbase')||'')}" placeholder="https://tu-sitio.netlify.app"></label>
   <label style="margin-top:8px">Clave de subida (UPLOAD_KEY)<input data-ch="cloudKey" type="password" value="${esc(localStorage.getItem('timeripsc_upkey')||'')}" placeholder="la que pusiste en Netlify"></label>
   <div class="row" style="margin-top:10px"><button class="pri" data-act="cloudUp">Subir a la nube ahora</button><span class="muted" style="align-self:center">${navigator.onLine?'Con internet':'Sin internet (sube al reconectar)'}${localStorage.getItem('timeripsc_clouddirty')?' · hay cambios sin subir':''}</span></div></div>
@@ -859,6 +863,7 @@ function vHelp(){
   ${cfgItem('autoCerrar','Cerrar la pasada sola a los 2 minutos','Si el juez se olvida de parar el timer, la pasada se cierra sola tras 2 minutos sin disparos, para poder puntuar y guardar sin que quede trabada.')}
   ${cfgItem('simular','Botón Simular','Muestra el botón para generar disparos de prueba sin timer. Sirve para practicar el uso de la app; conviene ocultarlo en un match real.')}
   ${cfgItem('nube','Subir a la nube (QR por tirador)','Sube las estadísticas al servidor para que cada tirador las vea con su QR privado. Si lo apagás, todo queda solo en esta tablet (sin internet).')}
+  ${cfgItem('qrRanking','QR: mostrar el ranking de todos','Con el QR, cada tirador ve lo suyo y además el <b>ranking del match</b> (todos los tiradores). Si lo apagás, cada uno ve <b>solo sus propios resultados</b>.')}
  </div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">⏱ Timer: recuperar tiros y control remoto</h3>
   <p class="muted">El Special Pie guarda hasta 20 pasadas en su memoria. Si el Bluetooth se corta en medio de una pasada, la app <b>se reconecta sola y recupera los tiros</b> que no llegaron (y detecta si faltaba alguno). También podés tocar <b>📥 Recuperar tiros del timer</b> en la pantalla Tirar para traer la última pasada guardada.</p>
@@ -1063,8 +1068,10 @@ const ACT={
  editRun:b=>{const r=D.runs.find(x=>x.id===b.dataset.id);if(!r)return;S.matchId=r.matchId;S.stageId=r.stageId;S.shooterId=r.shooterId;S.editId=r.id;sc=JSON.parse(JSON.stringify(r.scoring||{}));if(r.shots&&r.shots.length){live={shots:[...r.shots],state:'done',src:r.src||'timer'};manualT=''}else{live={shots:[],state:'idle',src:'manual'};manualT=String(r.time)}obsT=r.obs||'';photos=r.photos||[];S.view='shoot';render();scrollTo(0,0);toast('Editando la pasada de '+r.shooterName)},
  cancelEdit:()=>{S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';photos=[];render()},
  shooterProgress:b=>{S.hShooter=b.dataset.id;S.view='history';render();scrollTo(0,0)},
- showQr:b=>{const s=SH(b.dataset.id),{base}=cloudCfg();if(!base){toast('Primero configurá la URL de la nube en Ayuda → Nube');return}if(!s.token){s.token=tok();Store.put('shooters',s)}const url=base+'/tirador.html?t='+s.token;$('#qrName').textContent=s.name;$('#qrUrl').value=url;const box=$('#qrBox');try{const qr=qrcode(0,'M');qr.addData(url);qr.make();box.innerHTML=qr.createSvgTag({cellSize:5,margin:2})}catch(e){box.textContent='(no se pudo generar el QR)'}$('#qrDlg').classList.add('on')},
+ showQr:b=>{const s=SH(b.dataset.id),{base}=cloudCfg();if(!base){toast('Primero configurá la URL de la nube en Ayuda → Nube');return}if(!s.token){s.token=tok();Store.put('shooters',s)}qrShare=s;const url=base+'/tirador.html?t='+s.token;$('#qrName').textContent=s.name;$('#qrUrl').value=url;const box=$('#qrBox');try{const qr=qrcode(0,'M');qr.addData(url);qr.make();box.innerHTML=qr.createSvgTag({cellSize:5,margin:2})}catch(e){box.textContent='(no se pudo generar el QR)'}$('#qrDlg').classList.add('on')},
  copyQr:async()=>{try{await navigator.clipboard.writeText($('#qrUrl').value);toast('Link copiado')}catch(e){$('#qrUrl').select();toast('Seleccioná y copiá')}},
+ qrWa:()=>{if(!qrShare)return;const n=waNum(qrShare.tel||'');const url=$('#qrUrl').value;open('https://wa.me/'+n+'?text='+encodeURIComponent('🎯 Tus estadísticas de tiro (Tiro Federal de Campana): '+url),'_blank')},
+ qrMail:()=>{if(!qrShare)return;const url=$('#qrUrl').value;open('mailto:'+encodeURIComponent(qrShare.mail||'')+'?subject='+encodeURIComponent('Tus estadísticas de tiro')+'&body='+encodeURIComponent('Mirá tus tiempos, progreso y el ranking del match acá:\n'+url),'_blank')},
  closeQr:()=>$('#qrDlg').classList.remove('on'),
  expJson:()=>offerFile('timer-ipsc-'+today()+'.json',JSON.stringify({app:'timer-ipsc',v:1,exported:new Date().toISOString(),...D},null,1),'application/json'),
  autoFile:async()=>{if(autoHandle){autoHandle=null;toast('Auto-guardado desactivado');render();return}
