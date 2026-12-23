@@ -338,6 +338,12 @@ async function cloudSync(manual){const{base,key}=cloudCfg();
   else{if(manual)toast('Error al subir ('+r.status+')')}
  }catch(e){if(manual)toast('No se pudo subir (revisá internet/URL)')}finally{cloudBusy=false}}
 function cloudMark(){if(!CFG.nube)return;const{base,key}=cloudCfg();if(!base||!key)return;localStorage.setItem('timeripsc_clouddirty','1');cloudSync()}
+/* ---- WhatsApp automático por Evolution API (envía sin abrir WhatsApp) ---- */
+function evoCfg(){return{base:(localStorage.getItem('timeripsc_evoBase')||'').trim().replace(/\/+$/,''),key:(localStorage.getItem('timeripsc_evoKey')||'').trim(),inst:(localStorage.getItem('timeripsc_evoInst')||'Oficina Uno').trim()}}
+function evoListo(){const c=evoCfg();return!!(c.base&&c.key&&c.inst)}
+async function evoSend(number,text){const{base,key,inst}=evoCfg();if(!base||!key||!inst)throw new Error('Falta configurar Evolution (Ayuda → WhatsApp automático)');
+ const r=await fetch(base+'/message/sendText/'+encodeURIComponent(inst),{method:'POST',headers:{'apikey':key,'Content-Type':'application/json'},body:JSON.stringify({number,text})});
+ if(!r.ok)throw new Error('Evolution respondió '+r.status+(r.status===401?' (API key)':r.status===404?' (instancia)':''));return r.json().catch(()=>({}))}
 addEventListener('online',()=>{if(localStorage.getItem('timeripsc_clouddirty'))cloudSync()});
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
@@ -685,7 +691,7 @@ function vReport(){
  const sh=SH(sid),nm=sh?.name||st.runs[0].shooterName;
  const hf=st.runs.map(r=>r.hf),first=st.runs.map(r=>r.shots?.length?r.shots[0]/1000:null),split=st.runs.map(r=>{const s=r.shots;return s&&s.length>1?(s[s.length-1]-s[0])/1000/(s.length-1):null});
  const trTxt=st.trend>0.05?'<b style="color:#1f9d55">mejoró ▲</b>':st.trend<-0.05?'<b style="color:#c62828">bajó ▼</b>':'<b>se mantuvo →</b>';
- $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><span class="row" style="gap:8px"><button class="sm" data-act="waReport">WhatsApp</button><button class="sm" data-act="mailReport">Mail</button><button class="pri" data-act="printReport">🖨 Imprimir / PDF</button></span></div>
+ $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><span class="row" style="gap:8px">${evoListo()?'<button class="sm pri" data-act="evoReport" title="Enviar automático por Evolution (sin abrir WhatsApp)">📲 Auto</button>':''}<button class="sm" data-act="waReport">WhatsApp</button><button class="sm" data-act="mailReport">Mail</button><button class="pri" data-act="printReport">🖨 Imprimir / PDF</button></span></div>
  <div id="report">
   <div style="background:#1d2327;color:#fff;padding:14px 16px;border-radius:12px"><div style="font-size:22px;font-weight:800;color:#e4572e">Informe del tirador</div><div style="font-size:15px">${esc(nm)} · ${esc(sh?.div||st.runs[0].div)} ${esc(sh?.pf||st.runs[0].pf)}${catOf(sh)!=='Overall'?' · '+esc(catOf(sh)):''}</div><div style="opacity:.85;font-size:12px;margin-top:2px">${esc(m.name)} · ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</div></div>
   <div class="tot" style="margin-top:12px"><div>Reps<b>${st.n}</b></div><div class="hf">Mejor HF<b>${st.bestHF.toFixed(3)}</b></div><div>HF prom<b>${st.avgHF.toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(st.bestTime)}</b></div><div>Tiempo prom<b>${f2(st.avgTime)}</b></div><div>1er disp.<b>${st.bestFirst!=null?f2(st.bestFirst):'–'}</b></div></div>
@@ -821,7 +827,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v37';
+const APP_VER='v38';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
@@ -840,6 +846,12 @@ function vHelp(){
   <label>Dirección del sitio (Netlify)<input data-ch="cloudBase" value="${esc(localStorage.getItem('timeripsc_cloudbase')||'')}" placeholder="https://tu-sitio.netlify.app"></label>
   <label style="margin-top:8px">Clave de subida (UPLOAD_KEY)<input data-ch="cloudKey" type="password" value="${esc(localStorage.getItem('timeripsc_upkey')||'')}" placeholder="la que pusiste en Netlify"></label>
   <div class="row" style="margin-top:10px"><button class="pri" data-act="cloudUp">Subir a la nube ahora</button><span class="muted" style="align-self:center">${navigator.onLine?'Con internet':'Sin internet (sube al reconectar)'}${localStorage.getItem('timeripsc_clouddirty')?' · hay cambios sin subir':''}</span></div></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">📲 WhatsApp automático (Evolution API)</h3>
+  <p class="muted">Envía el informe por WhatsApp <b>sin abrir la app</b>, desde tu servidor Evolution. Si lo dejás vacío, usás el envío con <b>un toque</b> (WhatsApp vinculado). Necesita: URL <b>https</b> (por un túnel), la API key y la instancia conectada. El tirador tiene que tener el <b>número</b> cargado en su ficha.</p>
+  <label>URL de Evolution (https)<input data-ch="evoBase" value="${esc(localStorage.getItem('timeripsc_evoBase')||'')}" placeholder="https://tu-tunel.trycloudflare.com"></label>
+  <label style="margin-top:8px">API key<input data-ch="evoKey" type="password" value="${esc(localStorage.getItem('timeripsc_evoKey')||'')}" placeholder="AUTHENTICATION_API_KEY"></label>
+  <label style="margin-top:8px">Instancia<input data-ch="evoInst" value="${esc(localStorage.getItem('timeripsc_evoInst')||'Oficina Uno')}" placeholder="Oficina Uno"></label>
+  <p class="muted" style="margin-top:8px">Con esto configurado, en el informe del tirador aparece el botón <b>📲 Auto</b>.</p></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">⚙️ Configuración de funciones</h3>
   <p class="muted">Activá o desactivá funciones según cómo uses la app. Cada cambio se guarda en esta tablet.</p>
   ${cfgItem('remoto','Control remoto del timer (▶ Start / ⏹ Stop)','Muestra en la pantalla Tirar los botones para arrancar y parar el timer desde la tablet, sin tocar el equipo. Desactivalo si preferís usar solo el botón físico del timer.')}
@@ -982,6 +994,7 @@ const ACT={
  printReport:()=>window.print(),
  mailReport:()=>{const m=M(),sh=SH(S.report);if(!m)return;const subj=encodeURIComponent('Informe '+(sh?.name||'')+' · '+m.name);const body=encodeURIComponent(reportText(S.report,m));open('mailto:'+(sh?.mail||'')+'?subject='+subj+'&body='+body)},
  waReport:()=>{const m=M(),sh=SH(S.report);if(!m)return;const n=waNum(sh?.tel||'');open('https://wa.me/'+n+'?text='+encodeURIComponent(reportText(S.report,m)),'_blank')},
+ evoReport:async()=>{const m=M(),sh=SH(S.report);if(!m||!sh)return;const n=waNum(sh.tel||'');if(!n){toast('El tirador no tiene número cargado en la ficha (2·Tiradores)');return}toast('📲 Enviando por Evolution…');try{await evoSend(n,reportText(S.report,m));toast('✅ Informe enviado por WhatsApp (Evolution)')}catch(e){toast('No se pudo enviar: '+(e.message||e))}},
  saveTemplate:()=>{const st=ST();if(!st){toast('Abrí una stage primero');return}const t=cloneStage(st,st.name);D.stages.push(t);Store.put('stages',t);toast('Guardada en la biblioteca: '+t.name);render()},
  addTpl:b=>{const m=M(),t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!m||!t)return;const s=cloneStage(t,t.name);m.stages.push(s);saveMatch();toast('Stage agregada: '+s.name);render()},
  delTpl:async b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!t)return;if(!await ask('¿Borrar "'+t.name+'" de la biblioteca? No afecta los matches que ya la usan.'))return;D.stages=D.stages.filter(x=>x!==t);Store.del('stages',t.id);render()},
@@ -1081,6 +1094,9 @@ const CH={
  tplName:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(t){t.name=b.value;Store.put('stages',t)}},
  stName:b=>{if(S.libEdit){const t=(D.stages||[]).find(x=>x.id===S.libEdit);if(t){t.name=b.value;saveMatch()}return}const m=M(),id=b.dataset.id||S.stageId,st=m?.stages.find(x=>x.id===id);if(st){st.name=b.value;saveMatch()}},
  cfg:b=>{setCfg(b.dataset.k,b.checked);toast((b.checked?'✓ Activado: ':'○ Desactivado: ')+b.dataset.k)},
+ evoBase:b=>{localStorage.setItem('timeripsc_evoBase',b.value.trim())},
+ evoKey:b=>{localStorage.setItem('timeripsc_evoKey',b.value.trim())},
+ evoInst:b=>{localStorage.setItem('timeripsc_evoInst',b.value.trim())},
  cloudBase:b=>{localStorage.setItem('timeripsc_cloudbase',b.value.trim())},
  cloudKey:b=>{localStorage.setItem('timeripsc_upkey',b.value.trim())},
  shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},
