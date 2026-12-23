@@ -795,7 +795,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v33';
+const APP_VER='v34';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
@@ -884,9 +884,13 @@ async function btStop(){if(!BT.dev?.gatt?.connected||!BT.wch){toast('Conectá el
 let recovTO=null;
 async function recover(auto){if(!BT.dev?.gatt?.connected||!BT.wch){if(!auto)toast('Conectá el timer primero');return}
  BT.recov={pasada:null,n:null,total:null,shots:[],auto:!!auto};clearTimeout(recovTO);
- recovTO=setTimeout(()=>applyRecovery(true),2500);
+ recovTO=setTimeout(()=>applyRecovery(true),3200);
  if(!auto)toast('📥 Pidiendo la última pasada al timer…');
- try{await btWrite([0xF8,0xF9,0x4C,0xFF,0xF9,0xF8])}catch(e){clearTimeout(recovTO);BT.recov=null;if(!auto)toast('No se pudo pedir la pasada al timer')}}
+ const cmd=[0xF8,0xF9,0x4C,0xFF,0xF9,0xF8],pendiente=()=>BT.recov&&BT.recov.pasada==null&&!BT.recov.shots.length;
+ try{await btWrite(cmd);
+  setTimeout(()=>{if(pendiente())btWrite(cmd).catch(()=>{})},1100);
+  setTimeout(()=>{if(pendiente())btWrite(cmd).catch(()=>{})},2200);
+ }catch(e){clearTimeout(recovTO);BT.recov=null;if(!auto)toast('No se pudo pedir la pasada al timer')}}
 function applyRecovery(timeout){clearTimeout(recovTO);const r=BT.recov;BT.recov=null;if(!r)return;
  const got=r.shots.slice().sort((a,b)=>a.n-b.n).map(s=>s.ms);
  if(!got.length){if(!r.auto)toast('El timer no respondió. Probá de nuevo o cargá el tiempo manual.');return}
