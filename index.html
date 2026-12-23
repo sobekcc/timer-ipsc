@@ -74,6 +74,7 @@ nav button.on{color:#fff;border-bottom-color:var(--acc)}
   <button data-act="nav" data-v="shoot">4 · Tirar</button>
   <button data-act="nav" data-v="results">Resultados</button>
   <button data-act="nav" data-v="history">Historial</button>
+  <button data-act="nav" data-v="lib">📚 Galería</button>
   <button data-act="nav" data-v="help">Ayuda</button>
 </nav>
 
@@ -354,9 +355,9 @@ const Store={db:null,
 };
 
 const M=()=>D.matches.find(m=>m.id===S.matchId);
-const ST=()=>M()?.stages.find(s=>s.id===S.stageId);
+const ST=()=>S.libEdit?(D.stages||[]).find(s=>s.id===S.libEdit):M()?.stages.find(s=>s.id===S.stageId);
 const SH=id=>D.shooters.find(s=>s.id===id);
-const saveMatch=()=>{const m=M();if(m)Store.put('matches',m)};
+const saveMatch=()=>{if(S.libEdit){const t=(D.stages||[]).find(s=>s.id===S.libEdit);if(t)Store.put('stages',t);return}const m=M();if(m)Store.put('matches',m)};
 
 /* ---------- GPS ---------- */
 function getGeo(){return new Promise(res=>{if(!navigator.geolocation)return res(null);try{navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}catch(e){res(null)}})}
@@ -388,7 +389,7 @@ function render(){
  const ms=sortedMatches();
  $('#hdrMatch').innerHTML=ms.length?opts(ms.map(m=>[m.id,m.name+' · '+fmtD(m.date)]),S.matchId):'<option>Sin matches</option>';
  if(!ready){$('#view').innerHTML='<p class="muted">Cargando datos…</p>';return}
- ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory,help:vHelp,report:vReport,podium:vPodium})[S.view]();
+ ({shoot:vShoot,stage:vStage,matches:vMatches,shooters:vShooters,results:vResults,history:vHistory,help:vHelp,report:vReport,podium:vPodium,lib:vLib})[S.view]();
 }
 
 /* ---------- vista: matches ---------- */
@@ -469,14 +470,15 @@ function fileToResizedDataURL(file,max,q){return new Promise((res,rej)=>{const i
  img.onerror=rej;img.src=url})}
 function vStage(){
  const m=M(),st=ST();
- if(!m){$('#view').innerHTML='<div class="empty">Primero creá un match en la pestaña Matches.</div>';return}
+ if(S.libEdit&&!st){S.libEdit=null;S.view='lib';return vLib();}
+ if(!m&&!S.libEdit){$('#view').innerHTML='<div class="empty">Primero creá un match en la pestaña Matches.</div>';return}
  if(!st){$('#view').innerHTML=`<h2>Stage</h2>${m.stages.length?`<div class="list">${m.stages.map(s=>`<button class="item" data-act="editStage" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span class="muted">Dibujar</span></button>`).join('')}</div>`:'<div class="empty">Este match no tiene stages. Agregalas en Matches.</div>'}`;return}
- $('#view').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><input data-ch="stName" value="${esc(st.name)}" title="Nombre de la etapa (editable)" style="font-size:20px;font-weight:800;max-width:280px;flex:1 1 180px">
- <div class="row"><label>Stage<select data-ch="pickStage">${opts(m.stages.map(s=>[s.id,s.name]),st.id)}</select></label>
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px">${S.libEdit?'<button class="sm ghost" data-act="backLib" style="align-self:center">← Galería</button>':''}<input data-ch="stName" value="${esc(st.name)}" title="Nombre de la etapa (editable)" style="font-size:20px;font-weight:800;max-width:280px;flex:1 1 180px">
+ <div class="row">${S.libEdit?'<span class="pill" style="align-self:center">📚 Editando en la galería · se guarda solo</span>':`<label>Stage<select data-ch="pickStage">${opts(m.stages.map(s=>[s.id,s.name]),st.id)}</select></label>`}
  <label style="width:90px">Ancho m<input type="number" min="5" max="60" data-ch="stF" data-f="w" value="${st.w}"></label>
  <label style="width:90px">Largo m<input type="number" min="5" max="60" data-ch="stF" data-f="h" value="${st.h}"></label>
  <label style="width:160px">Condición de inicio<select data-ch="stCond"><option value="">Sin especificar</option>${['1','2','3'].map(c=>`<option value="${c}"${(st.cond||'')===c?' selected':''}>Condición ${c}</option>`).join('')}</select></label>
- <button class="sm" data-act="saveTemplate" style="align-self:end" title="Guardar este dibujo para reusarlo en otro match/día">💾 Guardar en biblioteca</button></div></div>
+ ${S.libEdit?'':'<button class="sm" data-act="saveTemplate" style="align-self:end" title="Guardar este dibujo para reusarlo en otro match/día">💾 Guardar en biblioteca</button>'}</div></div>
  ${st.cond?`<p class="muted" style="margin:-2px 0 10px"><b>Condición ${st.cond} de inicio:</b> ${CONDS[st.cond]}</p>`:''}
  <div class="ed">
   <div class="pal">${GROUPS.map(([g,ts])=>`<h4>${g}</h4>${ts.map(t=>`<button class="sm" data-act="addEl" data-t="${t}">${iconSvg(t)}${T[t].n}</button>`).join('')}`).join('')}</div>
@@ -547,6 +549,24 @@ function scoreHelp(){
    <p class="muted">Hit factor = puntos ÷ tiempo. Cada papel pide 2 impactos; los que no marcás cuentan como Miss. Los puntos de la stage salen de comparar tu hit factor con el mejor.</p>
   </div>
  </div></details>`;
+}
+
+/* ---------- vista: galería de stages ---------- */
+function vLib(){
+ const lib=D.stages||[];
+ const cards=lib.map(t=>`<div class="card" style="padding:10px">
+   <div style="pointer-events:none;background:#0d0f12;border-radius:8px;overflow:hidden;margin-bottom:8px">${drawStage(t,{id:'thumb-'+esc(t.id)})}</div>
+   <input data-ch="tplName" data-id="${esc(t.id)}" value="${esc(t.name)}" title="Renombrar" style="font-weight:800;width:100%;margin-bottom:4px">
+   <p class="muted" style="margin:0 0 8px;font-size:12px">${t.w}×${t.h} m · ${(t.els||[]).length} piezas · ${minRounds(t)} disparos · ${stageMax(t)} pts${t.cond?' · Cond. '+t.cond:''}${t.photo?' · 📷':''}</p>
+   <div class="row">
+     <button class="sm pri" data-act="editTpl" data-id="${esc(t.id)}">✏️ Editar</button>
+     <button class="sm" data-act="dupTpl" data-id="${esc(t.id)}">⎘ Duplicar</button>
+     <button class="sm" data-act="addTplHere" data-id="${esc(t.id)}" title="Agregar este stage al match activo">➕ Al match</button>
+     <button class="sm ghost" data-act="delTpl" data-id="${esc(t.id)}" title="Borrar de la galería">🗑</button>
+   </div></div>`).join('');
+ $('#view').innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">📚 Galería de stages${lib.length?` (${lib.length})`:''}</h2><button class="pri" data-act="newTpl">➕ Nuevo stage</button></div>
+  <p class="muted" style="margin:-2px 0 14px">Tus recorridos guardados, con miniatura. Tocá <b>✏️ Editar</b> para cambiar el dibujo, el <b>nombre</b> para renombrar, o <b>➕ Al match</b> para usarlo en el match activo. También podés crear uno nuevo desde cero.</p>
+  ${lib.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${cards}</div>`:'<div class="empty">Todavía no hay stages en la galería.<br><br>Creá uno con <b>➕ Nuevo stage</b>, o desde una stage de un match tocá <b>💾 Guardar en biblioteca</b>.</div>'}`;
 }
 
 /* ---------- vista: tirar ---------- */
@@ -795,7 +815,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v34';
+const APP_VER='v35';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
@@ -902,7 +922,7 @@ function applyRecovery(timeout){clearTimeout(recovTO);const r=BT.recov;BT.recov=
   toast('📥 Recuperados '+got.length+' tiros ('+f2(r.total||got.at(-1)/1000)+' s)'+(nuevos<got.length?' · +'+nuevos+' que faltaban':''));
  }else if(!r.auto)toast('La pasada del timer ya estaba completa ('+got.length+' tiros)');
 }
-window.__dbg={get BT(){return BT},get live(){return live},get CFG(){return CFG}};
+window.__dbg={get BT(){return BT},get live(){return live},get CFG(){return CFG},get S(){return S},get D(){return D}};
 function onFrame(f){
  if(BT.recov){ // estamos recuperando una pasada guardada del timer (respuesta a 0x4C FF)
   if(f[2]===0x4C&&f.length>=10){BT.recov.pasada=f[3];BT.recov.n=f[4];BT.recov.total=f[5]*256+f[6]+f[7]/100}
@@ -936,7 +956,7 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 
 /* ---------- acciones ---------- */
 const ACT={
- nav:b=>{if(S.editId&&b.dataset.v!=='shoot'){S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';toast('Edición cancelada al salir')}S.view=b.dataset.v;render();scrollTo(0,0)},
+ nav:b=>{if(S.editId&&b.dataset.v!=='shoot'){S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';toast('Edición cancelada al salir')}S.libEdit=null;S.view=b.dataset.v;render();scrollTo(0,0)},
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
  cloudUp:()=>cloudSync(true),
  report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
@@ -947,6 +967,11 @@ const ACT={
  saveTemplate:()=>{const st=ST();if(!st){toast('Abrí una stage primero');return}const t=cloneStage(st,st.name);D.stages.push(t);Store.put('stages',t);toast('Guardada en la biblioteca: '+t.name);render()},
  addTpl:b=>{const m=M(),t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!m||!t)return;const s=cloneStage(t,t.name);m.stages.push(s);saveMatch();toast('Stage agregada: '+s.name);render()},
  delTpl:async b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!t)return;if(!await ask('¿Borrar "'+t.name+'" de la biblioteca? No afecta los matches que ya la usan.'))return;D.stages=D.stages.filter(x=>x!==t);Store.del('stages',t.id);render()},
+ editTpl:b=>{S.libEdit=b.dataset.id;S.sel=null;S.view='stage';render();scrollTo(0,0)},
+ dupTpl:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!t)return;const c=cloneStage(t,t.name+' (copia)');D.stages.push(c);Store.put('stages',c);toast('Duplicado: '+c.name);render()},
+ newTpl:()=>{const t={id:uid(),name:'Stage '+((D.stages||[]).length+1),w:16,h:12,els:[],cond:''};D.stages.push(t);Store.put('stages',t);S.libEdit=t.id;S.sel=null;S.view='stage';render();scrollTo(0,0);toast('Nuevo stage — dibujalo y se guarda solo en la galería')},
+ backLib:()=>{S.libEdit=null;S.sel=null;S.view='lib';render();scrollTo(0,0)},
+ addTplHere:b=>{const m=M();if(!m){toast('No hay match activo para agregarle el stage');return}const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(!t)return;const s=cloneStage(t,t.name);m.stages.push(s);saveMatch();toast('Agregada a "'+m.name+'": '+s.name);render()},
  catHelp:()=>{const d=$('#catDlg');$('#chMatch').value=M()?.date||today();$('#chDob').value='';$('#chUse').disabled=true;$('#chOut').textContent='Completá los datos y te sugiero la categoría.';let sug=null;
   const recalc=()=>{const dob=$('#chDob').value;if(!dob){sug=null;$('#chUse').disabled=true;$('#chOut').textContent='Completá la fecha de nacimiento.';return}
    sug=suggestCat($('#chSex').value,dob,$('#chMatch').value||today());
@@ -1034,7 +1059,7 @@ const CH={
  shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
  shShare:b=>{const s=SH(b.dataset.id);s.share=b.checked;if(s.share&&!s.token)s.token=tok();Store.put('shooters',s);if(s.share)cloudMark();render()},
  tplName:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(t){t.name=b.value;Store.put('stages',t)}},
- stName:b=>{const m=M(),id=b.dataset.id||S.stageId,st=m?.stages.find(x=>x.id===id);if(st){st.name=b.value;saveMatch()}},
+ stName:b=>{if(S.libEdit){const t=(D.stages||[]).find(x=>x.id===S.libEdit);if(t){t.name=b.value;saveMatch()}return}const m=M(),id=b.dataset.id||S.stageId,st=m?.stages.find(x=>x.id===id);if(st){st.name=b.value;saveMatch()}},
  cfg:b=>{setCfg(b.dataset.k,b.checked);toast((b.checked?'✓ Activado: ':'○ Desactivado: ')+b.dataset.k)},
  cloudBase:b=>{localStorage.setItem('timeripsc_cloudbase',b.value.trim())},
  cloudKey:b=>{localStorage.setItem('timeripsc_upkey',b.value.trim())},
