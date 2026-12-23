@@ -342,7 +342,7 @@ addEventListener('online',()=>{if(localStorage.getItem('timeripsc_clouddirty'))c
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
 let sc={};
-let manualT='';let obsT='';
+let manualT='';let obsT='';let photos=[];
 let ready=false;
 
 const Store={db:null,
@@ -438,15 +438,17 @@ function vShooters(){
   <button type="button" class="sm" data-act="catHelp" style="align-self:end;flex:0 0 auto">¿Qué categoría?</button>
   <label style="flex:1 1 170px">WhatsApp<input id="shTel" type="tel" inputmode="tel" placeholder="11 2345 6789"></label>
   <label style="flex:2 1 200px">Mail<input id="shMail" type="email" placeholder="nombre@mail.com"></label>
+  <label style="flex:1 1 150px">Pistola<input id="shGun" placeholder="Ej.: Glock 34"></label>
+  <label style="flex:1 1 120px">Calibre<input id="shCal" placeholder="Ej.: 9mm"></label>
   <button class="pri">Agregar</button></form>
  <p class="muted">Production, Production Optics y Optics puntúan solo Minor. Categorías según el reglamento IPSC: Lady y Lady Senior son para mujeres; las de edad se cuentan al primer día del match. Si no corresponde ninguna, dejá General.</p>
  <p class="muted">El WhatsApp va con código de área sin 0 ni 15 (ej.: 11 2345 6789). Se completa solo el +54 9 de Argentina; para otro país poné el número entero con +.</p>
- ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th>Online</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td style="text-align:center"><input type="checkbox" data-ch="shShare" data-id="${esc(s.id)}" ${s.share?'checked':''} style="width:auto" title="Compartir online (el tirador ve lo suyo por QR)"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><span class="row">${s.share?`<button class="sm" data-act="showQr" data-id="${esc(s.id)}">QR</button>`:''}${D.runs.some(r=>r.shooterId===s.id)?`<button class="sm" data-act="shooterProgress" data-id="${esc(s.id)}">Progreso</button>`:''}<button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
+ ${D.shooters.length?`<table class="stack"><thead><tr><th>Nombre</th><th>División</th><th>Factor</th><th>Categoría</th><th>WhatsApp</th><th>Mail</th><th>Pistola</th><th>Calibre</th><th>Foto</th><th>Online</th><th class="n">Pasadas</th><th></th></tr></thead><tbody>${D.shooters.map(s=>`<tr><td><input data-ch="shF" data-f="name" data-id="${esc(s.id)}" value="${esc(s.name)}" style="width:100%"></td><td><select data-ch="shF" data-f="div" data-id="${esc(s.id)}">${opts(DIVS.map(d=>[d,d]),s.div)}</select></td><td><select data-ch="shF" data-f="pf" data-id="${esc(s.id)}">${pfOpts(s.div,s.pf)}</select></td><td><select data-ch="shF" data-f="cat" data-id="${esc(s.id)}">${opts(CATS,catOf(s))}</select></td><td><input type="tel" inputmode="tel" data-ch="shF" data-f="tel" data-id="${esc(s.id)}" value="${esc(s.tel||'')}" style="width:100%"></td><td><input type="email" data-ch="shF" data-f="mail" data-id="${esc(s.id)}" value="${esc(s.mail||'')}" style="width:100%"></td><td><input data-ch="shF" data-f="gun" data-id="${esc(s.id)}" value="${esc(s.gun||'')}" style="width:100%" placeholder="Pistola"></td><td><input data-ch="shF" data-f="cal" data-id="${esc(s.id)}" value="${esc(s.cal||'')}" style="width:90px" placeholder="Cal."></td><td style="text-align:center">${s.photo?`<img src="${esc(s.photo)}" alt="Foto" style="height:40px;width:40px;object-fit:cover;border-radius:50%;vertical-align:middle">`:''}<label class="sm" style="display:inline-block;padding:2px 7px;cursor:pointer" title="Foto del tirador">${s.photo?'✎':'📷'}<input type="file" accept="image/*" capture="user" data-ch="shPhoto" data-id="${esc(s.id)}" style="display:none"></label></td><td style="text-align:center"><input type="checkbox" data-ch="shShare" data-id="${esc(s.id)}" ${s.share?'checked':''} style="width:auto" title="Compartir online (el tirador ve lo suyo por QR)"></td><td class="n">${D.runs.filter(r=>r.shooterId===s.id).length}</td><td><span class="row">${s.share?`<button class="sm" data-act="showQr" data-id="${esc(s.id)}">QR</button>`:''}${D.runs.some(r=>r.shooterId===s.id)?`<button class="sm" data-act="shooterProgress" data-id="${esc(s.id)}">Progreso</button>`:''}<button class="sm ghost" data-act="delShooter" data-id="${esc(s.id)}">Borrar</button></span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Agregá el primer tirador.</div>'}`;
 }
 
 /* ---------- dibujo de stage ---------- */
 function drawInner(st,o={}){
- const W=st.w,H=st.h;let g=`<rect class="gnd" x="0" y="0" width="${W}" height="${H}" rx=".2"/>`;
+ const W=st.w,H=st.h;let g=`<defs><filter id="gray"><feColorMatrix type="saturate" values="0"/></filter></defs><rect class="gnd" x="0" y="0" width="${W}" height="${H}" rx=".2"/>`;
  for(let x=1;x<W;x++)g+=`<line class="${x%5?'gl':'gl5'}" x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;
  for(let y=1;y<H;y++)g+=`<line class="${y%5?'gl':'gl5'}" x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
  g+=`<rect class="berm" x="0" y="-.7" width="${W}" height=".6" rx=".15"/><text class="bermt" x="${W/2}" y="-.27">BERMA · ${W} × ${H} m</text>`;
@@ -455,7 +457,7 @@ function drawInner(st,o={}){
  for(const e of els){
   const k=T[e.t].k;let cls='';
   if(o.score&&k){const v=sc[e.id];cls=k==='paper'?((v||[]).filter(Boolean).length>=(e.hits||2)?'done':'todo'):'done'}
-  g+=`<g class="el" data-eid="${esc(e.id)}" transform="translate(${e.x} ${e.y}) rotate(${e.r||0})"${e.off?' opacity=".3"':''}>${e.len?`<rect x="${-e.len/2-.1}" y="-.4" width="${e.len+.2}" height=".8" fill="transparent"/>`:'<circle r=".6" fill="transparent"/>'}${ICON[e.t](e)}${e.off?'<path d="M-.35-.35L.35.35M.35-.35L-.35.35" stroke="#c62828" stroke-width=".1" stroke-linecap="round"/>':''}</g>`;
+  g+=`<g class="el" data-eid="${esc(e.id)}" transform="translate(${e.x} ${e.y}) rotate(${e.r||0})"${e.off?' opacity=".45" filter="url(#gray)"':''}>${e.len?`<rect x="${-e.len/2-.1}" y="-.4" width="${e.len+.2}" height=".8" fill="transparent"/>`:'<circle r=".6" fill="transparent"/>'}${ICON[e.t](e)}${e.off?'<path d="M-.35-.35L.35.35M.35-.35L-.35.35" stroke="#c62828" stroke-width=".12" stroke-linecap="round"/>':''}</g>`;
   if(e.label)g+=`<text class="lbl ${cls}" x="${e.x}" y="${e.y+(e.len?.55:.95)}">${esc(e.label)}</text>`;
   if(o.sel===e.id)g+=`<circle class="sel" cx="${e.x}" cy="${e.y}" r="${e.len?Math.max(.8,e.len/2+.2):.85}"/>`;
  }
@@ -597,6 +599,9 @@ function vShoot(){
    <button data-act="recover" title="Pedirle al timer la última pasada guardada (recupera tiros perdidos por desconexión)">📥 Recuperar tiros del timer</button>
    ${CFG.remoto?'<button class="ghost" data-act="btStart" title="Arrancar el timer a distancia">▶ Start remoto</button><button class="ghost" data-act="btStop" title="Parar el timer a distancia">⏹ Stop remoto</button>':''}</div>
   <div class="card" id="scp" style="margin-top:12px"></div>
+  <div class="card" style="margin-top:12px"><label>📷 Fotos del blanco <span class="muted" style="font-weight:400">— respaldo ante troquel dudoso o reclamo del tirador</span></label>
+   <div id="photoBox" class="row" style="margin-top:6px;gap:8px"></div>
+   <label class="sm" style="display:inline-flex;margin-top:8px"><span class="muted" style="align-self:center;margin-right:8px">📷 Sacar o subir foto del blanco</span><input type="file" accept="image/*" capture="environment" data-ch="addPhoto"></label></div>
   <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="2" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
   <button class="pri" data-act="saveRun" style="width:100%;margin-top:10px">${S.editId?'✓ Guardar cambios':'Guardar pasada'}</button>
   ${S.editId?'<button class="ghost" data-act="cancelEdit" style="width:100%;margin-top:8px">Cancelar edición</button>':''}
@@ -610,7 +615,7 @@ function vShoot(){
   <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
   ${scoreHelp()}
  </div></div>`;
- vTimer();vScore();
+ vTimer();vScore();drawPhotos();
  $('#smap')?.addEventListener('click',e=>{const g=e.target.closest('[data-eid]');const r=g&&document.getElementById('row-'+g.dataset.eid);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),900)}});
 }
 function vTimer(){
@@ -811,11 +816,12 @@ function vHistory(){
  <div class="list">${rs.map(r=>`<details class="card"><summary><span class="row" style="justify-content:space-between;display:inline-flex;width:calc(100% - 24px)"><span><b>${esc(r.shooterName)}</b> · ${esc(r.matchName)} / ${esc(r.stageName)}</span><span>${fmtDT(r.createdAt)} · <b>${f2(r.time)} s</b> · HF <b>${r.hf.toFixed(4)}</b></span></span></summary>
   <p>${r.points} puntos · A ${r.tot.A} · C ${r.tot.C} · D ${r.tot.D} · Metal ${r.tot.SH} · Miss ${r.tot.M} · NS ${r.tot.NS} · PE ${r.tot.PE}${r.tot.FE?` · Sin encarar ${r.tot.FE}`:''} · ${esc(r.pf)} · ${({timer:'timer',manual:'tiempo manual',sim:'simulación'})[r.src]||''}</p>
   ${r.obs?`<p><b>Obs.:</b> ${esc(r.obs)}</p>`:''}
+  ${r.photos&&r.photos.length?`<p style="margin:6px 0 2px"><b>📷 Fotos del blanco:</b></p><div class="row" style="gap:8px;margin-bottom:6px">${r.photos.map(p=>`<a href="${p}" target="_blank" rel="noopener"><img src="${p}" alt="Foto del blanco" style="height:96px;border-radius:8px;border:1px solid rgba(255,255,255,.18)"></a>`).join('')}</div>`:''}
   <p class="geo">Ubicación: ${geoLink(r.geo)}</p>
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v35';
+const APP_VER='v36';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
@@ -849,6 +855,10 @@ function vHelp(){
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Conectar el timer</h3>
   <p class="muted">Android: Chrome, Bluetooth y Ubicación activados. iPhone: navegador <b>Bluefy</b>. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Si se corta, la app se reconecta sola; el timer no reenvía pasadas viejas (usá <b>Tiempo manual</b> si hace falta). Un timer conecta a un solo equipo a la vez.</p></div>
  <p class="muted" style="margin-top:12px">Novedades en Instagram: <a href="https://instagram.com/tirodeportivoflor" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">@tirodeportivoflor</a> · Tiro Federal de Campana</p>`;
+}
+
+function drawPhotos(){const box=$('#photoBox');if(!box)return;
+ box.innerHTML=photos.length?photos.map((p,i)=>`<span style="position:relative;display:inline-block"><img src="${p}" alt="Foto del blanco ${i+1}" style="height:84px;width:auto;border-radius:8px;border:1px solid rgba(255,255,255,.18)"><button data-act="rmPhoto" data-i="${i}" title="Quitar" style="position:absolute;top:-7px;right:-7px;width:22px;height:22px;padding:0;line-height:20px;border-radius:999px;background:#c62828;color:#fff;border:none">✕</button></span>`).join(''):'<span class="muted">Sin fotos. Sacá una del blanco disparado como respaldo (sobre todo si el troquel está dudoso).</span>';
 }
 
 /* ---------- Bluetooth Special Pie ---------- */
@@ -937,7 +947,7 @@ function onFrame(f){
 }
 function startString(src){
  if(live.shots.length&&live.state!=='idle'&&!live.saved)toast('La pasada anterior no se guardó');
- live={shots:[],state:'run',src};sc={};manualT='';const mi=$('#manT');if(mi)mi.value='';armIdle();
+ live={shots:[],state:'run',src};sc={};manualT='';photos=[];const mi=$('#manT');if(mi)mi.value='';armIdle();
  if(S.view==='shoot'){vTimer();vScore();redrawScoreMap()}
 }
 function redrawScoreMap(){const st=ST(),s=$('#smap');if(st&&s)s.innerHTML=drawInner(st,{score:true})}
@@ -956,7 +966,7 @@ const csvq=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 
 /* ---------- acciones ---------- */
 const ACT={
- nav:b=>{if(S.editId&&b.dataset.v!=='shoot'){S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';toast('Edición cancelada al salir')}S.libEdit=null;S.view=b.dataset.v;render();scrollTo(0,0)},
+ nav:b=>{if(S.editId&&b.dataset.v!=='shoot'){S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';photos=[];toast('Edición cancelada al salir')}S.libEdit=null;S.view=b.dataset.v;render();scrollTo(0,0)},
  updateApp:async()=>{if(!('serviceWorker' in navigator)){location.reload();return}toast('Buscando actualización…');try{const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage('skipWaiting')}}catch(e){}setTimeout(()=>location.reload(),900)},
  cloudUp:()=>cloudSync(true),
  report:b=>{S.report=b.dataset.id;S.view='report';render();scrollTo(0,0)},
@@ -993,6 +1003,7 @@ const ACT={
  toggleEl:()=>{const e=ST().els.find(x=>x.id===S.sel);if(e){e.off=!e.off;saveMatch();redrawMap();vProps();stSum()}},
  delEl:()=>{const st=ST();st.els=st.els.filter(x=>x.id!==S.sel);S.sel=null;saveMatch();redrawMap();vProps()},
  delPhoto:()=>{const st=ST();if(st){delete st.photo;saveMatch();render()}},
+ rmPhoto:b=>{photos.splice(+b.dataset.i,1);drawPhotos()},
  hit:b=>{if(!(curTime()>0))return;const e=b.dataset.e,i=+b.dataset.i,z=b.dataset.z;const a=sc[e]=[...(sc[e]||[])];a[i]=a[i]===z?undefined:z;b.parentElement.querySelectorAll('button').forEach(btn=>btn.classList.toggle('on',btn.dataset.z===a[i]));updateTotals();redrawScoreMap()},
  fte:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc['fte_'+e]=!sc['fte_'+e];if(sc['fte_'+e])sc[e]=[];vScore()},
  ns:b=>{if(!(curTime()>0))return;const e=b.dataset.e;sc[e]=Math.min(2,Math.max(0,(sc[e]||0)+ +b.dataset.d));const bEl=b.parentElement.querySelector('b');if(bEl)bEl.textContent=sc[e]||0;updateTotals()},
@@ -1011,25 +1022,25 @@ const ACT={
  shuffle:()=>{const a=M().shooterIds;for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}saveMatch();render();toast('Orden sorteado')},
  sortSquad:()=>{const m=M(),sq=m.squads||{};m.shooterIds.sort((a,b)=>String(sq[a]||'~~').localeCompare(String(sq[b]||'~~'),undefined,{numeric:true,sensitivity:'base'}));saveMatch();render();toast('Ordenado por squad')},
  dq:b=>{const m=M(),id=b.dataset.id,s=SH(id);m.dq=m.dq||{};if(m.dq[id]){delete m.dq[id];saveMatch();render();cloudMark();toast('DQ quitado');return}let reason=null;try{reason=prompt('Motivo de la descalificación (DQ) de '+(s?.name||'')+':','')}catch(e){reason=''}if(reason===null)return;m.dq[id]=reason.trim()||'DQ';saveMatch();render();cloudMark();toast(s?.name+' descalificado (DQ)')},
- resetStr:()=>{simT.forEach(clearTimeout);clearIdle();live={shots:[],state:'idle',src:'timer'};sc={};manualT='';render()},
+ resetStr:()=>{simT.forEach(clearTimeout);clearIdle();live={shots:[],state:'idle',src:'timer'};sc={};manualT='';photos=[];render()},
  undoRun:async()=>{const m=M();const last=[...D.runs].filter(r=>!m||r.matchId===m.id).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer en este match');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
  saveRun:async()=>{
   const m=M(),st=ST(),sh=SH(S.shooterId),t=curTime();
   if(!st||!sh){toast('Elegí stage y tirador');return}if(!(t>0)){toast('Falta el tiempo: usá el timer o cargalo a mano');return}
   const c=calc(st,sc,sh.pf),src=manualT?'manual':live.src;
-  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||''});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();cloudMark();return}
-  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||'',createdAt:new Date().toISOString(),geo:null};
+  if(S.editId){const r=D.runs.find(x=>x.id===S.editId);if(r){Object.assign(r,{matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||''});await Store.put('runs',r);toast(`Pasada actualizada: ${sh.name} · HF ${r.hf.toFixed(4)}`)}S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';photos=[];render();cloudMark();return}
+  const r={id:uid(),matchId:m.id,matchName:m.name,stageId:st.id,stageName:st.name,shooterId:sh.id,shooterName:sh.name,div:sh.div,pf:sh.pf,cat:catOf(sh),time:+t.toFixed(2),shots:manualT?[]:[...live.shots],scoring:JSON.parse(JSON.stringify(sc)),obs:obsT.trim(),photos:[...photos],tot:c,points:c.pts,hf:+(c.pts/t).toFixed(4),src,cond:st.cond||'',createdAt:new Date().toISOString(),geo:null};
   D.runs.push(r);live.saved=true;toast(`Guardado: ${sh.name} · HF ${r.hf.toFixed(4)}`);
   if(!m.practica){const part=(m.shooterIds||[]).map(SH).filter(Boolean),ix=part.findIndex(s=>s.id===sh.id);if(part.length>1)S.shooterId=part[(ix+1)%part.length].id;
    const ids=(m.shooterIds||[]).filter(SH);const stDone=ids.length&&ids.every(id=>D.runs.some(x=>x.matchId===m.id&&x.stageId===st.id&&x.shooterId===id));
    if(stDone){const idx=m.stages.findIndex(x=>x.id===st.id),nx=m.stages[idx+1];if(nx){S.stageId=nx.id;S.shooterId=ids[0];setTimeout(()=>toast('Stage completo → pasás a '+nx.name),400)}else setTimeout(()=>toast('¡Match completo! Todos los stages terminados'),400)}}
-  live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render();
+  live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';photos=[];render();
   const g=await getGeo();if(g){r.geo=g;if(!m.geo){m.geo=g;Store.put('matches',m)}}
   await Store.put('runs',r);cloudMark();
  },
  delRun:async b=>{if(!await ask('¿Borrar esta pasada?'))return;D.runs=D.runs.filter(r=>r.id!==b.dataset.id);Store.del('runs',b.dataset.id);render()},
- editRun:b=>{const r=D.runs.find(x=>x.id===b.dataset.id);if(!r)return;S.matchId=r.matchId;S.stageId=r.stageId;S.shooterId=r.shooterId;S.editId=r.id;sc=JSON.parse(JSON.stringify(r.scoring||{}));if(r.shots&&r.shots.length){live={shots:[...r.shots],state:'done',src:r.src||'timer'};manualT=''}else{live={shots:[],state:'idle',src:'manual'};manualT=String(r.time)}obsT=r.obs||'';S.view='shoot';render();scrollTo(0,0);toast('Editando la pasada de '+r.shooterName)},
- cancelEdit:()=>{S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';render()},
+ editRun:b=>{const r=D.runs.find(x=>x.id===b.dataset.id);if(!r)return;S.matchId=r.matchId;S.stageId=r.stageId;S.shooterId=r.shooterId;S.editId=r.id;sc=JSON.parse(JSON.stringify(r.scoring||{}));if(r.shots&&r.shots.length){live={shots:[...r.shots],state:'done',src:r.src||'timer'};manualT=''}else{live={shots:[],state:'idle',src:'manual'};manualT=String(r.time)}obsT=r.obs||'';photos=r.photos||[];S.view='shoot';render();scrollTo(0,0);toast('Editando la pasada de '+r.shooterName)},
+ cancelEdit:()=>{S.editId=null;live={shots:[],state:'idle',src:'timer'};sc={};manualT='';obsT='';photos=[];render()},
  shooterProgress:b=>{S.hShooter=b.dataset.id;S.view='history';render();scrollTo(0,0)},
  showQr:b=>{const s=SH(b.dataset.id),{base}=cloudCfg();if(!base){toast('Primero configurá la URL de la nube en Ayuda → Nube');return}if(!s.token){s.token=tok();Store.put('shooters',s)}const url=base+'/tirador.html?t='+s.token;$('#qrName').textContent=s.name;$('#qrUrl').value=url;const box=$('#qrBox');try{const qr=qrcode(0,'M');qr.addData(url);qr.make();box.innerHTML=qr.createSvgTag({cellSize:5,margin:2})}catch(e){box.textContent='(no se pudo generar el QR)'}$('#qrDlg').classList.add('on')},
  copyQr:async()=>{try{await navigator.clipboard.writeText($('#qrUrl').value);toast('Link copiado')}catch(e){$('#qrUrl').select();toast('Seleccioná y copiá')}},
@@ -1057,6 +1068,7 @@ const CH={
  mPractica:b=>{const m=M();m.practica=b.checked;saveMatch();render()},
  toggleShooter:b=>{const m=M(),id=b.dataset.id;m.shooterIds=(m.shooterIds||[]).filter(x=>x!==id);if(b.checked)m.shooterIds.push(id);saveMatch()},
  shF:b=>{const s=SH(b.dataset.id);s[b.dataset.f]=b.value;if(b.dataset.f==='div'&&MINOR_ONLY.has(s.div)&&s.pf!=='Minor'){s.pf='Minor';toast(s.div+' puntúa solo Minor')}Store.put('shooters',s);if(b.dataset.f==='div')render()},
+ shPhoto:async b=>{const f=b.files&&b.files[0];if(!f)return;const s=SH(b.dataset.id);if(!s)return;try{s.photo=await fileToResizedDataURL(f,400,.75);Store.put('shooters',s);render();toast('📷 Foto del tirador guardada')}catch(e){toast('No se pudo cargar la foto')}},
  shShare:b=>{const s=SH(b.dataset.id);s.share=b.checked;if(s.share&&!s.token)s.token=tok();Store.put('shooters',s);if(s.share)cloudMark();render()},
  tplName:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(t){t.name=b.value;Store.put('stages',t)}},
  stName:b=>{if(S.libEdit){const t=(D.stages||[]).find(x=>x.id===S.libEdit);if(t){t.name=b.value;saveMatch()}return}const m=M(),id=b.dataset.id||S.stageId,st=m?.stages.find(x=>x.id===id);if(st){st.name=b.value;saveMatch()}},
@@ -1072,6 +1084,7 @@ const CH={
  stPhoto:async b=>{const f=b.files?.[0];if(!f)return;try{const st=ST();st.photo=await fileToResizedDataURL(f,900,.6);saveMatch();render()}catch(e){toast('No se pudo cargar la foto')}},
  elF:b=>{const e=ST().els.find(x=>x.id===S.sel),f=b.dataset.f;e[f]=f==='hits'||f==='r'?+b.value:f==='len'?Math.max(.3,+b.value||1):b.value;saveMatch();redrawMap();if(f!=='r')vProps();else $('#rotv').textContent=e.r+'°'},
  runObs:b=>{obsT=b.value},
+ addPhoto:async b=>{const f=b.files&&b.files[0];if(!f)return;try{const d=await fileToResizedDataURL(f,1000,.7);photos.push(d);drawPhotos();toast('📷 Foto agregada ('+photos.length+')')}catch(e){toast('No se pudo cargar la foto')}b.value=''},
  manT:b=>{manualT=b.value.trim();vTimer();vScore()},
  resDiv:b=>{S.div=b.value;render()},
  resCat:b=>{S.cat=b.value;render()},
@@ -1083,7 +1096,7 @@ const CH={
 const SUB={
  newMatch:()=>{const m={id:uid(),name:$('#nmName').value.trim()||'Práctica',date:$('#nmDate').value||today(),place:'',mode:'practica',stages:[],shooterIds:D.shooters.map(s=>s.id),createdAt:new Date().toISOString(),geo:null};D.matches.push(m);S.matchId=m.id;S.stageId=null;Store.put('matches',m);render();getGeo().then(g=>{if(g){m.geo=g;Store.put('matches',m);if(S.view==='matches')render()}})},
  addStage:()=>{const m=M(),s={id:uid(),name:$('#nsName').value.trim()||'Stage '+(m.stages.length+1),w:16,h:12,els:[]};m.stages.push(s);saveMatch();render()},
- addShooter:()=>{const s={id:uid(),name:$('#shName').value.trim(),div:$('#shDiv').value,pf:MINOR_ONLY.has($('#shDiv').value)?'Minor':$('#shPf').value,cat:$('#shCat').value,tel:$('#shTel').value.trim(),mail:$('#shMail').value.trim()};if(!s.name)return;D.shooters.push(s);Store.put('shooters',s);const m=M();if(m){m.shooterIds=[...(m.shooterIds||[]),s.id];saveMatch()}render();$('#shName')?.focus()}
+ addShooter:()=>{const s={id:uid(),name:$('#shName').value.trim(),div:$('#shDiv').value,pf:MINOR_ONLY.has($('#shDiv').value)?'Minor':$('#shPf').value,cat:$('#shCat').value,tel:$('#shTel').value.trim(),mail:$('#shMail').value.trim(),gun:($('#shGun')?.value||'').trim(),cal:($('#shCal')?.value||'').trim()};if(!s.name)return;D.shooters.push(s);Store.put('shooters',s);const m=M();if(m){m.shooterIds=[...(m.shooterIds||[]),s.id];saveMatch()}render();$('#shName')?.focus()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.closest('svg')){e.preventDefault();ACT[b.dataset.act]?.(b,e)}});
 document.addEventListener('change',e=>{const b=e.target.closest('[data-ch]');if(b)CH[b.dataset.ch]?.(b)});
@@ -1091,11 +1104,11 @@ document.addEventListener('input',e=>{const b=e.target;if(b.id==='runObs')obsT=b
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-sub]');if(f){e.preventDefault();SUB[f.dataset.sub]?.()}});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&BT.dev?.gatt?.connected&&(!wake||wake.released))try{wake=await navigator.wakeLock?.request('screen')}catch(_){}});
 
-window.claude?.hot?.snapshot?.(()=>({S,live,sc,manualT,obsT}));
+window.claude?.hot?.snapshot?.(()=>({S,live,sc,manualT,obsT,photos}));
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
 addEventListener('online',()=>toast('Volvió internet'));addEventListener('offline',()=>toast('Sin internet: la app sigue funcionando y guarda en la tablet'));
 async function start(h){
- if(h?.S){Object.assign(S,h.S);live=h.live||live;sc=h.sc||{};manualT=h.manualT||'';obsT=h.obsT||''}
+ if(h?.S){Object.assign(S,h.S);live=h.live||live;sc=h.sc||{};manualT=h.manualT||'';obsT=h.obsT||'';photos=h.photos||[]}
  render();await Store.init();
  for(const c of['shooters','matches','runs','stages'])try{D[c]=await Store.load(c)}catch(e){toast('No se pudieron leer los datos')}
  ready=true;if(!M())S.matchId=sortedMatches()[0]?.id||null;if(!D.matches.length)S.view='matches';render();
