@@ -336,7 +336,7 @@ async function cloudSync(manual){const{base,key}=cloudCfg();
   else if(r.status===401){if(manual)toast('Clave de subida incorrecta')}
   else{if(manual)toast('Error al subir ('+r.status+')')}
  }catch(e){if(manual)toast('No se pudo subir (revisá internet/URL)')}finally{cloudBusy=false}}
-function cloudMark(){const{base,key}=cloudCfg();if(!base||!key)return;localStorage.setItem('timeripsc_clouddirty','1');cloudSync()}
+function cloudMark(){if(!CFG.nube)return;const{base,key}=cloudCfg();if(!base||!key)return;localStorage.setItem('timeripsc_clouddirty','1');cloudSync()}
 addEventListener('online',()=>{if(localStorage.getItem('timeripsc_clouddirty'))cloudSync()});
 let S={view:'shoot',matchId:null,stageId:null,shooterId:null,sel:null,div:'',cat:'',hShooter:''};
 let live={shots:[],state:'idle',src:'timer'};
@@ -572,7 +572,10 @@ function vShoot(){
   <div class="timer" id="tp"></div>
   <div class="row" style="margin-top:10px">
    <label style="flex:1 1 140px">Tiempo manual (s)<input id="manT" inputmode="decimal" placeholder="Usa el del timer" value="${esc(manualT)}" data-ch="manT"></label>
-   <button data-act="sim">Simular</button><button class="ghost" data-act="resetStr">↺ Reshoot</button><button class="ghost" data-act="undoRun">Deshacer última</button></div>
+   ${CFG.simular?'<button data-act="sim">Simular</button>':''}<button class="ghost" data-act="resetStr">↺ Reshoot</button><button class="ghost" data-act="undoRun">Deshacer última</button></div>
+   <div class="row" style="margin-top:8px">
+   <button data-act="recover" title="Pedirle al timer la última pasada guardada (recupera tiros perdidos por desconexión)">📥 Recuperar tiros del timer</button>
+   ${CFG.remoto?'<button class="ghost" data-act="btStart" title="Arrancar el timer a distancia">▶ Start remoto</button><button class="ghost" data-act="btStop" title="Parar el timer a distancia">⏹ Stop remoto</button>':''}</div>
   <div class="card" id="scp" style="margin-top:12px"></div>
   <div class="card" style="margin-top:12px"><label>Observaciones de la pasada<textarea id="runObs" data-ch="runObs" rows="2" placeholder="Qué salió bien, qué corregir, fallas, munición…">${esc(obsT)}</textarea></label>
   <button class="pri" data-act="saveRun" style="width:100%;margin-top:10px">${S.editId?'✓ Guardar cambios':'Guardar pasada'}</button>
@@ -583,7 +586,7 @@ function vShoot(){
   ${st&&st.wsb?`<div class="card" style="margin-bottom:12px"><b>Ejercicio:</b> <span style="white-space:pre-wrap">${esc(st.wsb)}</span></div>`:''}
   ${st?`<details open><summary>📐 Plano / croquis${st.cond?` · Condición ${st.cond}`:''}</summary>${st.cond?`<p class="muted" style="margin:6px 0">${CONDS[st.cond]}</p>`:''}${drawStage(st,{score:true,id:'smap'})}${st.photo?`<h3>Foto del plano</h3><img src="${st.photo}" alt="Foto del plano" style="max-width:100%;border-radius:10px">`:''}</details>`:''}
   <details style="margin-top:14px"><summary>Ayuda para conectar el timer</summary><p class="muted">Usá Chrome en la tablet (o Bluefy en iPhone), con Bluetooth y Ubicación activados. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Los disparos aparecen solos acá. Mantené la pantalla encendida.</p>
-  <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b>. El Special Pie <b>no reenvía</b> pasadas ya hechas; si el corte fue durante una pasada, cargá el tiempo en <b>Tiempo manual</b>.</p>
+  <p class="muted">Si se corta el Bluetooth, la app <b>se reconecta sola</b> y, si el corte fue durante una pasada, <b>recupera automáticamente</b> los tiros desde la memoria del timer. También podés tocar <b>📥 Recuperar tiros del timer</b> para traer la última pasada guardada. Con <b>▶ Start / ⏹ Stop remoto</b> arrancás y parás el timer desde la tablet.</p>
   <p class="muted">Últimos paquetes recibidos:</p><pre id="dbg">${esc(dbg.join('\n'))||'—'}</pre></details>
   ${scoreHelp()}
  </div></div>`;
@@ -792,7 +795,12 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v32';
+const APP_VER='v33';
+/* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
+const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
+let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
+function setCfg(k,v){CFG[k]=v;localStorage.setItem('timeripsc_cfg',JSON.stringify(CFG))}
+function cfgItem(k,titulo,desc){return `<div style="padding:10px 0;border-top:1px solid rgba(255,255,255,.08)"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ch="cfg" data-k="${k}" ${CFG[k]?'checked':''} style="margin-top:3px;width:20px;height:20px;flex:0 0 auto"><span><b>${titulo}</b><br><span class="muted">${desc}</span></span></label></div>`}
 function vHelp(){
  $('#view').innerHTML=`<h2>Ayuda</h2>
  <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
@@ -806,6 +814,17 @@ function vHelp(){
   <label>Dirección del sitio (Netlify)<input data-ch="cloudBase" value="${esc(localStorage.getItem('timeripsc_cloudbase')||'')}" placeholder="https://tu-sitio.netlify.app"></label>
   <label style="margin-top:8px">Clave de subida (UPLOAD_KEY)<input data-ch="cloudKey" type="password" value="${esc(localStorage.getItem('timeripsc_upkey')||'')}" placeholder="la que pusiste en Netlify"></label>
   <div class="row" style="margin-top:10px"><button class="pri" data-act="cloudUp">Subir a la nube ahora</button><span class="muted" style="align-self:center">${navigator.onLine?'Con internet':'Sin internet (sube al reconectar)'}${localStorage.getItem('timeripsc_clouddirty')?' · hay cambios sin subir':''}</span></div></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">⚙️ Configuración de funciones</h3>
+  <p class="muted">Activá o desactivá funciones según cómo uses la app. Cada cambio se guarda en esta tablet.</p>
+  ${cfgItem('remoto','Control remoto del timer (▶ Start / ⏹ Stop)','Muestra en la pantalla Tirar los botones para arrancar y parar el timer desde la tablet, sin tocar el equipo. Desactivalo si preferís usar solo el botón físico del timer.')}
+  ${cfgItem('autoRecuperar','Recuperar tiros al reconectar','Si el Bluetooth se corta durante una pasada, al reconectar la app le pide sola al timer los tiros que faltaron, así no se pierde ninguno. (También está el botón 📥 Recuperar para hacerlo a mano.)')}
+  ${cfgItem('autoCerrar','Cerrar la pasada sola a los 2 minutos','Si el juez se olvida de parar el timer, la pasada se cierra sola tras 2 minutos sin disparos, para poder puntuar y guardar sin que quede trabada.')}
+  ${cfgItem('simular','Botón Simular','Muestra el botón para generar disparos de prueba sin timer. Sirve para practicar el uso de la app; conviene ocultarlo en un match real.')}
+  ${cfgItem('nube','Subir a la nube (QR por tirador)','Sube las estadísticas al servidor para que cada tirador las vea con su QR privado. Si lo apagás, todo queda solo en esta tablet (sin internet).')}
+ </div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">⏱ Timer: recuperar tiros y control remoto</h3>
+  <p class="muted">El Special Pie guarda hasta 20 pasadas en su memoria. Si el Bluetooth se corta en medio de una pasada, la app <b>se reconecta sola y recupera los tiros</b> que no llegaron (y detecta si faltaba alguno). También podés tocar <b>📥 Recuperar tiros del timer</b> en la pantalla Tirar para traer la última pasada guardada.</p>
+  <p class="muted">Con <b>▶ Start / ⏹ Stop remoto</b> arrancás y parás el timer desde la tablet, sin ir hasta el equipo. Estos botones se muestran u ocultan desde <b>Configuración</b>.</p></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">¿Cómo se puntúa?</h3>${scoreHelp()}</div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Conectar el timer</h3>
   <p class="muted">Android: Chrome, Bluetooth y Ubicación activados. iPhone: navegador <b>Bluefy</b>. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Si se corta, la app se reconecta sola; el timer no reenvía pasadas viejas (usá <b>Tiempo manual</b> si hace falta). Un timer conecta a un solo equipo a la vez.</p></div>
@@ -813,8 +832,8 @@ function vHelp(){
 }
 
 /* ---------- Bluetooth Special Pie ---------- */
-const BT={dev:null,buf:[],manual:false,retry:null};let dbg=[];let wake=null;
-const SVC='0000fff0-0000-1000-8000-00805f9b34fb',CHR='0000fff1-0000-1000-8000-00805f9b34fb';
+const BT={dev:null,buf:[],manual:false,retry:null,wch:null,recov:null,wasRun:false};let dbg=[];let wake=null;
+const SVC='0000fff0-0000-1000-8000-00805f9b34fb',CHR='0000fff1-0000-1000-8000-00805f9b34fb',CHW='0000fff2-0000-1000-8000-00805f9b34fb';
 function setBt(s,msg){const d=$('#btDot');d.className='dot'+(s==='on'?' on':s==='wait'?' wait':'');$('#btTxt').textContent=msg;$('#btBtn').textContent=s==='on'?'Desconectar':'Conectar timer';$('#btBtn').classList.toggle('pri',s!=='on')}
 function onCharValue(e){const v=e.target.value;onBytes(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))}
 async function btConnect(){
@@ -831,16 +850,19 @@ async function btConnect(){
 }
 function onDisconnect(){clearTimeout(BT.retry);try{if(wake&&!wake.released)wake.release()}catch(_){}
  if(BT.manual){BT.manual=false;setBt('off','Timer desconectado');toast('Timer desconectado');return}
+ BT.wasRun=(live.state==='run'&&live.shots.length>0);
  setBt('wait','Timer perdido: reconectando…');toast('Se perdió el timer: reconectando sola…');reconnect(0)}
 async function reconnect(n){if(!BT.dev||BT.manual)return;
  try{await btOpen()}catch(e){if(BT.manual)return;setBt('wait','Reconectando… ('+(n+1)+')');BT.retry=setTimeout(()=>reconnect(n+1),Math.min(5000,700+n*500))}}
 async function btOpen(){
  setBt('wait','Conectando…');
  const srv=await BT.dev.gatt.connect(),svc=await srv.getPrimaryService(SVC),ch=await svc.getCharacteristic(CHR);
+ try{BT.wch=await svc.getCharacteristic(CHW)}catch(_){BT.wch=null}
  await ch.startNotifications();
  ch.removeEventListener('characteristicvaluechanged',onCharValue);ch.addEventListener('characteristicvaluechanged',onCharValue);
  setBt('on',BT.dev.name||'Timer conectado');toast('Timer conectado');
  try{wake=await navigator.wakeLock?.request('screen')}catch(_){}
+ if(BT.wasRun){BT.wasRun=false;if(CFG.autoRecuperar)setTimeout(()=>{if(BT.dev?.gatt?.connected)recover(true)},1200)}
 }
 function onBytes(u){
  dbg.unshift([...u].map(b=>b.toString(16).padStart(2,'0')).join(' '));dbg=dbg.slice(0,12);const pd=$('#dbg');if(pd)pd.textContent=dbg.join('\n');
@@ -852,11 +874,41 @@ function onBytes(u){
   if(b.length<L)return;const f=b.splice(0,L);if(f[L-2]===0xF9&&f[L-1]===0xF8)onFrame(f)}
 }
 let idleTimer=null;
-function armIdle(){clearTimeout(idleTimer);idleTimer=setTimeout(()=>{if(live.state==='run'&&live.shots.length){live.state='done';if(S.view==='shoot')vTimer();toast('⏱ Pasada cerrada sola (2 min sin tiros). Revisá, puntuá y guardá.')}},120000)}
+function armIdle(){clearTimeout(idleTimer);if(!CFG.autoCerrar)return;idleTimer=setTimeout(()=>{if(live.state==='run'&&live.shots.length){live.state='done';if(S.view==='shoot')vTimer();toast('⏱ Pasada cerrada sola (2 min sin tiros). Revisá, puntuá y guardá.')}},120000)}
 function clearIdle(){clearTimeout(idleTimer)}
+/* ---- escritura al timer (FFF2): control remoto y recuperar historial ---- */
+async function btWrite(bytes){if(!BT.wch)throw new Error('sin canal de escritura');const u=new Uint8Array(bytes);
+ if(BT.wch.properties?.writeWithoutResponse&&BT.wch.writeValueWithoutResponse)await BT.wch.writeValueWithoutResponse(u);else await BT.wch.writeValue(u)}
+async function btStart(){if(!BT.dev?.gatt?.connected||!BT.wch){toast('Conectá el timer primero');return}try{await btWrite([0xF8,0xF9,0x34,0xF9,0xF8]);toast('▶ Timer arrancado (remoto)')}catch(e){toast('No se pudo arrancar el timer')}}
+async function btStop(){if(!BT.dev?.gatt?.connected||!BT.wch){toast('Conectá el timer primero');return}try{await btWrite([0xF8,0xF9,0x18,0xF9,0xF8]);toast('⏹ Timer detenido (remoto)')}catch(e){toast('No se pudo detener el timer')}}
+let recovTO=null;
+async function recover(auto){if(!BT.dev?.gatt?.connected||!BT.wch){if(!auto)toast('Conectá el timer primero');return}
+ BT.recov={pasada:null,n:null,total:null,shots:[],auto:!!auto};clearTimeout(recovTO);
+ recovTO=setTimeout(()=>applyRecovery(true),2500);
+ if(!auto)toast('📥 Pidiendo la última pasada al timer…');
+ try{await btWrite([0xF8,0xF9,0x4C,0xFF,0xF9,0xF8])}catch(e){clearTimeout(recovTO);BT.recov=null;if(!auto)toast('No se pudo pedir la pasada al timer')}}
+function applyRecovery(timeout){clearTimeout(recovTO);const r=BT.recov;BT.recov=null;if(!r)return;
+ const got=r.shots.slice().sort((a,b)=>a.n-b.n).map(s=>s.ms);
+ if(!got.length){if(!r.auto)toast('El timer no respondió. Probá de nuevo o cargá el tiempo manual.');return}
+ if(got.length>live.shots.length){
+  const nuevos=got.length-live.shots.length;
+  live={shots:got,state:'done',src:'timer',recov:true,pasada:r.pasada};
+  manualT='';const mi=$('#manT');if(mi)mi.value='';clearIdle();
+  if(S.view==='shoot'){vTimer();vScore();redrawScoreMap()}
+  toast('📥 Recuperados '+got.length+' tiros ('+f2(r.total||got.at(-1)/1000)+' s)'+(nuevos<got.length?' · +'+nuevos+' que faltaban':''));
+ }else if(!r.auto)toast('La pasada del timer ya estaba completa ('+got.length+' tiros)');
+}
+window.__dbg={get BT(){return BT},get live(){return live},get CFG(){return CFG}};
 function onFrame(f){
+ if(BT.recov){ // estamos recuperando una pasada guardada del timer (respuesta a 0x4C FF)
+  if(f[2]===0x4C&&f.length>=10){BT.recov.pasada=f[3];BT.recov.n=f[4];BT.recov.total=f[5]*256+f[6]+f[7]/100}
+  else if(f[2]===0x36){BT.recov.shots.push({n:f[6],ms:f[4]*1000+f[5]*10})}
+  else if(f[2]===0x4B)applyRecovery();
+  return}
  if(f[2]===0x34)startString('timer');
- else if(f[2]===0x36){if(live.state!=='run')startString('timer');live.shots.push(f[4]*1000+f[5]*10);manualT='';const mi=$('#manT');if(mi)mi.value='';armIdle();vTimer();vScore()}
+ else if(f[2]===0x36){
+  if(live.recov){if(f[6]&&f[6]<=live.shots.length)return;live.shots.push(f[4]*1000+f[5]*10);live.state='run';armIdle();vTimer();vScore();return}
+  if(live.state!=='run')startString('timer');live.shots.push(f[4]*1000+f[5]*10);manualT='';const mi=$('#manT');if(mi)mi.value='';armIdle();vTimer();vScore()}
  else if(f[2]===0x18){live.state='done';clearIdle();vTimer();toast('Pasada terminada: '+f2(curTime())+' s')}
 }
 function startString(src){
@@ -918,6 +970,8 @@ const ACT={
  steel:b=>{if(!(curTime()>0))return;const e=b.dataset.e,cayo=b.dataset.v==='1';sc[e]=cayo;const grp=b.closest('.hit');if(grp)grp.querySelectorAll('button').forEach(btn=>{const c1=btn.dataset.v==='1';btn.className=(c1===cayo)?(c1?'on':'on m'):''});updateTotals();redrawScoreMap()},
  pe:b=>{if(!(curTime()>0))return;sc._pe=Math.max(0,(sc._pe||0)+ +b.dataset.d);const bEl=b.parentElement.querySelector('b');if(bEl)bEl.textContent=sc._pe||0;updateTotals()},
  sim:simulate,
+ recover:()=>recover(false),
+ btStart,btStop,
  share:b=>openShare(b.dataset.id),
  shareClose:()=>$('#shr').classList.remove('on'),
  shareCopy:async()=>{try{await navigator.clipboard.writeText($('#shrTxt').value);toast('Texto copiado')}catch(e){$('#shrTxt').select();toast('Seleccioná y copiá el texto')}},
@@ -977,6 +1031,7 @@ const CH={
  shShare:b=>{const s=SH(b.dataset.id);s.share=b.checked;if(s.share&&!s.token)s.token=tok();Store.put('shooters',s);if(s.share)cloudMark();render()},
  tplName:b=>{const t=(D.stages||[]).find(x=>x.id===b.dataset.id);if(t){t.name=b.value;Store.put('stages',t)}},
  stName:b=>{const m=M(),id=b.dataset.id||S.stageId,st=m?.stages.find(x=>x.id===id);if(st){st.name=b.value;saveMatch()}},
+ cfg:b=>{setCfg(b.dataset.k,b.checked);toast((b.checked?'✓ Activado: ':'○ Desactivado: ')+b.dataset.k)},
  cloudBase:b=>{localStorage.setItem('timeripsc_cloudbase',b.value.trim())},
  cloudKey:b=>{localStorage.setItem('timeripsc_upkey',b.value.trim())},
  shDivNew:b=>{$('#shPf').innerHTML=pfOpts(b.value,$('#shPf').value)},
