@@ -821,7 +821,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v36';
+const APP_VER='v37';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
@@ -851,6 +851,14 @@ function vHelp(){
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">⏱ Timer: recuperar tiros y control remoto</h3>
   <p class="muted">El Special Pie guarda hasta 20 pasadas en su memoria. Si el Bluetooth se corta en medio de una pasada, la app <b>se reconecta sola y recupera los tiros</b> que no llegaron (y detecta si faltaba alguno). También podés tocar <b>📥 Recuperar tiros del timer</b> en la pantalla Tirar para traer la última pasada guardada.</p>
   <p class="muted">Con <b>▶ Start / ⏹ Stop remoto</b> arrancás y parás el timer desde la tablet, sin ir hasta el equipo. Estos botones se muestran u ocultan desde <b>Configuración</b>.</p></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">📚 Galería de stages</h3>
+  <p class="muted">La pestaña <b>📚 Galería</b> guarda tus recorridos con <b>miniatura</b>. Podés <b>✏️ Editar</b> el dibujo, <b>renombrar</b> (tocando el nombre), <b>⎘ Duplicar</b>, <b>➕ Al match</b> (usarlo en el match activo) o crear uno <b>➕ Nuevo</b> desde cero. Para guardar un stage de un match en la galería, en <b>3·Stage</b> tocá <b>💾 Guardar en biblioteca</b>.</p></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">⊘ Pasada más corta sobre el mismo stage</h3>
+  <p class="muted">En <b>3·Stage</b> tocá un blanco y luego <b>⊘ Desactivar blanco en este stage</b>: queda en <b>gris</b> con una X y <b>no cuenta para el puntaje</b>. Así hacés una variante más corta del mismo recorrido sin redibujarlo.</p></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">📷 Foto del blanco</h3>
+  <p class="muted">En <b>4·Tirar</b>, <b>después</b> de la pasada, podés adjuntar <b>fotos del blanco disparado</b> (botón 📷). Sirven de respaldo si el troquel está dudoso o ante un reclamo. Quedan en la pasada y se ven en el <b>Historial</b>. Funciona sin internet.</p></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">👤 Ficha del tirador</h3>
+  <p class="muted">En <b>2·Tiradores</b>, además de división/factor/categoría, podés cargar el <b>WhatsApp</b>, <b>mail</b>, la <b>Pistola</b>, el <b>Calibre</b> y una <b>foto del tirador</b>.</p></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">¿Cómo se puntúa?</h3>${scoreHelp()}</div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Conectar el timer</h3>
   <p class="muted">Android: Chrome, Bluetooth y Ubicación activados. iPhone: navegador <b>Bluefy</b>. Encendé el timer, tocá <b>Conectar timer</b> y elegí el Special Pie. Si se corta, la app se reconecta sola; el timer no reenvía pasadas viejas (usá <b>Tiempo manual</b> si hace falta). Un timer conecta a un solo equipo a la vez.</p></div>
