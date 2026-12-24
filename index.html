@@ -53,7 +53,7 @@ header select{background:#2a3238;border-color:#3b454c;color:#fff;max-width:260px
 header button{background:#2a3238;border-color:#3b454c;color:#fff}
 header button.pri{background:var(--acc);border-color:var(--acc)}
 nav{display:flex;gap:4px;padding:0 12px;background:var(--band);overflow-x:auto}
-nav button{flex:none;background:none;border:0;border-radius:0;color:#c3cad0;border-bottom:4px solid transparent;font-family:"Barlow Condensed";font-size:20px;letter-spacing:.2px}
+nav button{flex:none;background:none;border:0;border-radius:0;color:#c3cad0;border-bottom:4px solid transparent;font-family:"Barlow Condensed";font-size:16px;letter-spacing:.2px;padding:0 2px}
 nav button.on{color:#fff;border-bottom-color:var(--acc)}
 </style>
 <header>
@@ -831,7 +831,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v43';
+const APP_VER='v44';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true,qrRanking:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
