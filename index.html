@@ -137,7 +137,7 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 <style>
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
 #toast.on{opacity:1}
-#dlg,#catDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
+#dlg,#catDlg,#dqDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
 #qrDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:30;padding:16px}
 #qrDlg.on{display:grid}#qrDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:360px;width:100%}
 #qrBox svg{width:230px;height:230px;background:#fff;padding:8px;border-radius:8px}
@@ -145,9 +145,10 @@ main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
 #gate>div{background:var(--bg);border-radius:16px;padding:26px;max-width:330px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 #gate.ok{display:none}
 @media print{#nav,header,#toast,.noprint,.pal,.ig{display:none!important}#view{padding:0!important}body{background:#fff}.scroll{overflow:visible!important}.card{break-inside:avoid}}
-#dlg.on,#catDlg.on{display:grid}
-#dlg>div,#catDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
+#dlg.on,#catDlg.on,#dqDlg.on{display:grid}
+#dlg>div,#catDlg>div,#dqDlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
 #catDlg label{display:block}#catDlg select,#catDlg input{width:100%}
+#dqDlg label{display:block;margin-bottom:2px;font-size:14px}#dqDlg select,#dqDlg input{width:100%}
 .scbody.off{opacity:.4;pointer-events:none;filter:grayscale(.4)}
 .notime{color:var(--acc);font-weight:700;margin:6px 0 10px;display:flex;gap:6px;align-items:center}
 .scorehelp{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
@@ -183,6 +184,11 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
   <p id="chOut" class="muted" style="margin:2px 0 0">Completá los datos y te sugiero la categoría.</p>
  </div>
  <div class="row" style="margin-top:16px"><button class="pri" id="chUse" disabled>Usar esta categoría</button><button id="chCancel">Cancelar</button></div></div></div>
+<div id="dqDlg"><div><p style="margin:0 0 6px;font-weight:700;font-size:17px">Descalificación (DQ)</p>
+ <p class="muted" id="dqWho" style="margin:0 0 12px"></p>
+ <label>Motivo (Reglamento IPSC 2026)<select id="dqSel"></select></label>
+ <label style="margin-top:10px">Detalle (opcional)<input id="dqNote" placeholder="aclaración, ej.: durante la recarga"></label>
+ <div class="row" style="margin-top:16px"><button class="pri" id="dqOk">Confirmar DQ</button><button id="dqNo">Cancelar</button></div></div></div>
 <div id="qrDlg"><div style="text-align:center">
  <p style="font-weight:800;font-size:17px;margin:0 0 2px">QR de <span id="qrName"></span></p>
  <p class="muted" style="margin:0 0 12px">El tirador lo escanea con la cámara del celular para ver sus estadísticas.</p>
@@ -318,7 +324,7 @@ function buildCloudPayload(){const shooters=[],matches=[],mdone={};const verRank
  for(const s of D.shooters){if(!s.share)continue;if(!s.token)s.token=tok();
   const mids=[...new Set(D.runs.filter(r=>r.shooterId===s.id).map(r=>r.matchId))];
   const sMatches=mids.map(mid=>{const m=D.matches.find(x=>x.id===mid);if(!m)return null;if(!m.mtoken)m.mtoken=tok();const st=shooterStats(s.id,mid);
-    return{matchId:mid,mtoken:verRank?m.mtoken:'',matchName:m.name,date:m.date,place:m.place||'',current:mid===S.matchId,stats:statOut(st),
+    return{matchId:mid,mtoken:verRank?m.mtoken:'',matchName:m.name,date:m.date,place:m.place||'',current:mid===S.matchId,dq:(m.dq&&m.dq[s.id])||'',stats:statOut(st),
      runs:(st?st.runs:[]).map(r=>({stageName:r.stageName,time:r.time,points:r.points,hf:r.hf,tot:r.tot,pro:(r.scoring&&r.scoring._peList||[]).map(proLabel),shots:r.shots||[],cond:r.cond||'',date:r.createdAt}))}}).filter(Boolean);
   shooters.push({token:s.token,name:s.name,div:s.div,pf:s.pf,cat:catOf(s),general:statOut(shooterStats(s.id,null)),matches:sMatches});
   if(verRank)for(const sm of sMatches){if(mdone[sm.matchId])continue;mdone[sm.matchId]=1;const m=D.matches.find(x=>x.id===sm.matchId);const R=results(m,'','');
@@ -389,6 +395,24 @@ const curTime=()=>{const m=parseFloat(String(manualT).replace(',','.'));if(m>0)r
 /* ---------- UI helpers ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
 function ask(msg){return new Promise(r=>{$('#dlgMsg').textContent=msg;$('#dlg').classList.add('on');const done=v=>{$('#dlg').classList.remove('on');$('#dlgOk').onclick=$('#dlgNo').onclick=null;r(v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false)})}
+/* Motivos de DQ (descalificación) según el Reglamento IPSC Arma Corta 2026, cap. 10.3 a 10.7. */
+const DQ_REASONS=[
+ 'Manejo inseguro — rompió los 180° (10.5.2)',
+ 'Manejo inseguro — dedo en el guardamonte (10.5.9/.10/.11)',
+ 'Manejo inseguro — dejó caer el arma (10.5.3/.15)',
+ 'Manejo inseguro — barrido / apuntó a una persona (10.5.5/.6)',
+ 'Manejo inseguro — otro (10.5)',
+ 'Descarga accidental (10.4)',
+ 'Conducta antideportiva (10.6)',
+ 'Substancias prohibidas (10.7)',
+ 'Infracción de seguridad general (10.3)',
+ 'Otro motivo',
+];
+function pickDq(name){return new Promise(r=>{const d=$('#dqDlg');$('#dqWho').textContent=name||'';
+ $('#dqSel').innerHTML=DQ_REASONS.map(x=>`<option>${esc(x)}</option>`).join('');$('#dqNote').value='';d.classList.add('on');
+ const done=v=>{d.classList.remove('on');$('#dqOk').onclick=$('#dqNo').onclick=null;r(v)};
+ $('#dqOk').onclick=()=>{let rs=$('#dqSel').value;const n=$('#dqNote').value.trim();if(n)rs+=' — '+n;done(rs)};
+ $('#dqNo').onclick=()=>done(null)})}
 const opts=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(t)}</option>`).join('');
 const sortedMatches=()=>[...D.matches].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||'').localeCompare(a.createdAt||''));
 
@@ -726,6 +750,7 @@ function vReport(){
  $('#view').innerHTML=`<div class="noprint row" style="justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap"><button class="sm ghost" data-act="nav" data-v="results">← Volver</button><span class="row" style="gap:8px">${evoListo()?'<button class="sm pri" data-act="evoReport" title="Enviar automático por Evolution (sin abrir WhatsApp)">📲 Auto</button>':''}<button class="sm" data-act="waReport">WhatsApp</button><button class="sm" data-act="mailReport">Mail</button><button class="pri" data-act="printReport">🖨 Imprimir / PDF</button></span></div>
  <div id="report">
   <div style="background:#1d2327;color:#fff;padding:14px 16px;border-radius:12px"><div style="font-size:22px;font-weight:800;color:#e4572e">Informe del tirador</div><div style="font-size:15px">${esc(nm)} · ${esc(sh?.div||st.runs[0].div)} ${esc(sh?.pf||st.runs[0].pf)}${catOf(sh)!=='Overall'?' · '+esc(catOf(sh)):''}</div><div style="opacity:.85;font-size:12px;margin-top:2px">${esc(m.name)} · ${fmtD(m.date)}${m.place?' · '+esc(m.place):''}</div></div>
+  ${(m.dq&&m.dq[sid])?`<div style="background:#c62828;color:#fff;border-radius:10px;padding:10px 14px;margin-top:12px;font-weight:700">🚫 DESCALIFICADO (DQ) — ${esc(m.dq[sid])}</div>`:''}
   <div class="tot" style="margin-top:12px"><div>Reps<b>${st.n}</b></div><div class="hf">Mejor HF<b>${st.bestHF.toFixed(3)}</b></div><div>HF prom<b>${st.avgHF.toFixed(3)}</b></div><div>Mejor tiempo<b>${f2(st.bestTime)}</b></div><div>Tiempo prom<b>${f2(st.avgTime)}</b></div><div>1er disp.<b>${st.bestFirst!=null?f2(st.bestFirst):'–'}</b></div></div>
   <p class="muted">En esta práctica el tirador ${trTxt} (promedio de hit factor del inicio vs. el final).</p>
   ${tirosMes?`<p class="muted">🎯 Tiros disparados en el mes del match (cortesía): <b>${tirosMes}</b></p>`:''}
@@ -862,7 +887,7 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v45';
+const APP_VER='v46';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true,qrRanking:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
@@ -877,6 +902,8 @@ function vHelp(){
   <p class="muted">En <b>Tirar</b>, en la fila <b>PRO</b>, elegís el motivo del desplegable (según el Reglamento IPSC Arma Corta 2026) y tocás <b>Agregar</b>. Cada PRO resta <b>10 puntos</b>. Podés agregar varios (para los que son "por disparo") y quitar con la ✕. El motivo queda <b>guardado en la pasada</b> y el tirador lo ve en su <b>informe</b>: online/QR, impreso, WhatsApp y mail. El "no disparar a un blanco" (10.2.7) se carga con <b>No encarado</b> en cada blanco.</p></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">✍️ Auto-relleno</h3>
   <p class="muted">Al cargar <b>Pistola</b> y <b>Calibre</b> de un tirador, la app <b>recuerda</b> lo que ya escribiste y te lo sugiere la próxima vez (empezá a tipear y elegí de la lista). Sirve en el alta y al editar en la tabla.</p></div>
+ <div class="card" style="margin-top:12px"><h3 style="margin-top:0">🚫 Descalificación (DQ) con motivo</h3>
+  <p class="muted">En <b>1·Match</b>, en cada participante, el botón <b>DQ</b> abre un desplegable con los motivos del Reglamento IPSC 2026 (manejo inseguro 10.5 —rompió los 180°, dedo en el guardamonte, dejó caer el arma, barrido—, descarga accidental 10.4, conducta antideportiva 10.6, substancias 10.7, seguridad general 10.3) + un detalle opcional. El DQ <b>saca al tirador del ranking</b> y el motivo queda visible en Match, en Resultados y en el <b>informe del tirador</b> (online/QR e in-app). "Quitar DQ" lo revierte.</p></div>
  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">🔄 Actualizar app</h3>
   <p class="muted">Versión instalada: <b>${APP_VER}</b>. Si ves algo viejo o faltan funciones nuevas, tocá actualizar (necesita internet un momento). Se vuelve a abrir con la última versión.</p>
   <button class="pri" data-act="updateApp">Buscar actualización</button></div>
@@ -1083,7 +1110,7 @@ const ACT={
  outShooter:b=>{const m=M();m.shooterIds=(m.shooterIds||[]).filter(x=>x!==b.dataset.id);saveMatch();render()},
  shuffle:()=>{const a=M().shooterIds;for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}saveMatch();render();toast('Orden sorteado')},
  sortSquad:()=>{const m=M(),sq=m.squads||{};m.shooterIds.sort((a,b)=>String(sq[a]||'~~').localeCompare(String(sq[b]||'~~'),undefined,{numeric:true,sensitivity:'base'}));saveMatch();render();toast('Ordenado por squad')},
- dq:b=>{const m=M(),id=b.dataset.id,s=SH(id);m.dq=m.dq||{};if(m.dq[id]){delete m.dq[id];saveMatch();render();cloudMark();toast('DQ quitado');return}let reason=null;try{reason=prompt('Motivo de la descalificación (DQ) de '+(s?.name||'')+':','')}catch(e){reason=''}if(reason===null)return;m.dq[id]=reason.trim()||'DQ';saveMatch();render();cloudMark();toast(s?.name+' descalificado (DQ)')},
+ dq:async b=>{const m=M(),id=b.dataset.id,s=SH(id);m.dq=m.dq||{};if(m.dq[id]){delete m.dq[id];saveMatch();render();cloudMark();toast('DQ quitado');return}const reason=await pickDq(s?.name||'');if(reason===null)return;m.dq[id]=reason||'DQ';saveMatch();render();cloudMark();toast(s?.name+' descalificado (DQ)')},
  resetStr:()=>{simT.forEach(clearTimeout);clearIdle();live={shots:[],state:'idle',src:'timer'};sc={};manualT='';photos=[];render()},
  undoRun:async()=>{const m=M();const last=[...D.runs].filter(r=>!m||r.matchId===m.id).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0];if(!last){toast('No hay pasadas para deshacer en este match');return}if(!await ask(`¿Deshacer la última pasada guardada?\n${esc(last.shooterName)} · ${esc(last.stageName)} · ${f2(last.time)} s · HF ${last.hf.toFixed(4)}`))return;D.runs=D.runs.filter(r=>r.id!==last.id);Store.del('runs',last.id);toast('Pasada deshecha');render()},
  saveRun:async()=>{

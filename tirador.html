@@ -80,6 +80,7 @@ function renderShooter(d){
  ${progressSection(matches)}
  ${matches.map(mt=>`<div class="card${mt.current?' cur':''}"><h2>${esc(mt.matchName)}${mt.current?'<span class="pill">Ahora</span>':''}</h2>
    <div class="muted">${esc(mt.date||'')}${mt.place?' · '+esc(mt.place):''}</div>
+   ${mt.dq?`<div style="background:#c62828;color:#fff;border-radius:8px;padding:8px 12px;margin:8px 0;font-weight:700">🚫 DESCALIFICADO (DQ) — ${esc(mt.dq)}</div>`:''}
    ${stat(mt.stats||{})}
    ${mt.runs&&mt.runs.length?`<h3>Mis pasadas</h3>${runsTable(mt.runs)}`:'<p class="muted">Sin pasadas todavía.</p>'}
    ${mt.mtoken?`<a class="btn" href="?t=${encodeURIComponent(qp.get('t')||'')}&m=${encodeURIComponent(mt.mtoken)}">Ver ranking del match →</a>`:''}
