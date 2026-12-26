@@ -887,14 +887,38 @@ function vHistory(){
   ${r.shots?.length?`<p class="muted">Tiempos (desde el pitido de salida): <b>1º ${f2(r.shots[0]/1000)}</b>${r.shots.slice(1).map((t,i)=>` · ${f2(t/1000)} (+${f2((t-r.shots[i])/1000)})`).join('')}</p>`:''}
   <button class="sm" data-act="editRun" data-id="${esc(r.id)}">✎ Editar</button> <button class="sm ghost" data-act="delRun" data-id="${esc(r.id)}">Borrar pasada</button></details>`).join('')||'<div class="empty">Las pasadas guardadas aparecen acá con fecha, hora y ubicación.</div>'}</div>`;
 }
-const APP_VER='v46';
+const APP_VER='v47';
 /* ---- configuración de funciones (activar/desactivar), guardada en la tablet ---- */
 const CFG_DEF={remoto:true,autoRecuperar:true,autoCerrar:true,simular:true,nube:true,qrRanking:true};
 let CFG=Object.assign({},CFG_DEF,(()=>{try{return JSON.parse(localStorage.getItem('timeripsc_cfg')||'{}')}catch(e){return{}}})());
 function setCfg(k,v){CFG[k]=v;localStorage.setItem('timeripsc_cfg',JSON.stringify(CFG))}
 function cfgItem(k,titulo,desc){return `<div style="padding:10px 0;border-top:1px solid rgba(255,255,255,.08)"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ch="cfg" data-k="${k}" ${CFG[k]?'checked':''} style="margin-top:3px;width:20px;height:20px;flex:0 0 auto"><span><b>${titulo}</b><br><span class="muted">${desc}</span></span></label></div>`}
+/* ---------- ideas / mejoras (anotar en vivo) ---------- */
+const IDEAS_KEY='timeripsc_ideas';
+function ideasGet(){let g;try{g=JSON.parse(localStorage.getItem(IDEAS_KEY)||'[]')}catch(e){g=[]}
+ if(g.length&&g[0]&&g[0].t!==undefined&&g[0].items===undefined)g=[{closed:null,items:g}]; // migra formato viejo
+ return g}
+function ideasSave(g){localStorage.setItem(IDEAS_KEY,JSON.stringify(g))}
+function ideasOpen(g){let o=g.find(x=>!x.closed);if(!o){o={closed:null,items:[]};g.push(o)}return o}
+function ideasText(){const g=ideasGet();if(!g.some(x=>x.items&&x.items.length))return'';
+ const p=['💡 Ideas y mejoras — Timer IPSC'];
+ g.forEach(gr=>{if(!gr.items||!gr.items.length)return;p.push('',gr.closed?('== Cerrado '+fmtD(gr.closed.slice(0,10))+' =='):'== En curso ==');gr.items.forEach(x=>{const ti=x.ti||x.t||'';p.push(`- [${(x.at||'').slice(0,10)}] ${ti}`);if(x.de)p.push(`    ${x.de}`)})});
+ return p.join('\n')}
+function openShareText(title,txt){$('#shrTo').textContent=title;$('#shrTxt').value=txt;$('#shrWa').href='https://wa.me/?text='+encodeURIComponent(txt);$('#shrWaNote').textContent='elegís el contacto';const mail=$('#shrMail');mail.href='mailto:?subject='+encodeURIComponent(title)+'&body='+encodeURIComponent(txt);$('#shrMailNote').textContent='elegís el mail';$('#shrNative').hidden=!navigator.share;$('#shr').classList.add('on')}
+
 function vHelp(){
  $('#view').innerHTML=`<h2>Ayuda</h2>
+ ${(()=>{const groups=ideasGet();const open=groups.find(g=>!g.closed);const openItems=open?open.items:[];const closed=groups.filter(g=>g.closed&&g.items&&g.items.length);const hay=groups.some(g=>g.items&&g.items.length);
+  const itemRow=(x,extra)=>`<span style="flex:1"><b style="color:var(--muted);font-size:12px">${esc((x.at||'').slice(0,10))}</b><br><b>${esc(x.ti||x.t||'')}</b>${x.de?`<br><span class="muted">${esc(x.de)}</span>`:''}</span>${extra||''}`;
+  return`<div class="card"><h3 style="margin-top:0">💡 Ideas y mejoras</h3>
+  <p class="muted">Anotá al toque las mejoras que se te ocurran usando la app. Cuando termines una tanda, <b>cerrás el grupo</b> y le queda la fecha; las siguientes empiezan un grupo nuevo.</p>
+  <input id="ideaTitle" placeholder="Título (ej.: Sonido al guardar)" style="width:100%">
+  <textarea id="ideaDesc" rows="2" placeholder="Descripción (opcional): qué debería hacer, por qué…" style="width:100%;margin-top:6px"></textarea>
+  <div class="row" style="margin-top:8px;gap:8px"><button class="pri" data-act="ideaAdd">+ Anotar idea</button>${openItems.length?'<button class="sm" data-act="ideaCloseGroup">📅 Cerrar grupo</button>':''}${hay?'<button class="sm" data-act="ideaShare">📤 Enviar</button><button class="sm" data-act="ideaCopy">Copiar</button>':''}</div>
+  <div style="margin-top:12px"><div style="font-weight:700;margin-bottom:4px">En curso (sin cerrar)</div>
+  ${openItems.length?`<div class="list">${openItems.map((x,i)=>`<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">${itemRow(x,`<button class="sm ghost" data-act="ideaDel" data-i="${i}" title="Borrar">×</button>`)}</div>`).join('')}</div>`:'<p class="muted">Sin ideas en este grupo.</p>'}
+  ${closed.map(g=>`<details style="margin-top:12px"><summary><b>📅 Cerrado ${esc(fmtD(g.closed.slice(0,10)))}</b> · ${g.items.length} idea${g.items.length===1?'':'s'}</summary><div class="list" style="margin-top:6px">${g.items.map(x=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)">${itemRow(x,'')}</div>`).join('')}</div><button class="sm ghost" data-act="ideaDelGroup" data-c="${esc(g.closed)}" style="margin-top:6px">Borrar grupo</button></details>`).join('')}
+  </div></div>`})()}
  <div class="card"><h3 style="margin-top:0">📖 Instructivo</h3>
   <p class="muted">Manual completo con capturas: instalación (Android / iPhone), conectar el timer, cargar tiradores, dibujar el plano, puntuar, resultados e historial.</p>
   <a class="pri" href="instructivo.pdf" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:999px;text-decoration:none">Abrir instructivo (PDF)</a></div>
@@ -1102,6 +1126,12 @@ const ACT={
  recover:()=>recover(false),
  btStart,btStop,
  share:b=>openShare(b.dataset.id),
+ ideaAdd:()=>{const ti=($('#ideaTitle')?.value||'').trim(),de=($('#ideaDesc')?.value||'').trim();if(!ti){toast('Ponele un título a la idea');return}const g=ideasGet();ideasOpen(g).items.unshift({ti,de,at:new Date().toISOString()});ideasSave(g);render();toast('Idea anotada ✓')},
+ ideaDel:b=>{const g=ideasGet();const o=g.find(x=>!x.closed);if(!o)return;o.items.splice(+b.dataset.i,1);ideasSave(g);render()},
+ ideaCloseGroup:()=>{const g=ideasGet();const o=g.find(x=>!x.closed);if(!o||!o.items.length){toast('No hay ideas para cerrar');return}o.closed=new Date().toISOString();ideasSave(g);render();toast('Grupo cerrado ✓')},
+ ideaDelGroup:async b=>{if(!await ask('¿Borrar este grupo de ideas cerrado?'))return;let g=ideasGet();g=g.filter(x=>x.closed!==b.dataset.c);ideasSave(g);render()},
+ ideaShare:()=>{const t=ideasText();if(t)openShareText('💡 Ideas y mejoras — Timer IPSC',t)},
+ ideaCopy:async()=>{const t=ideasText();if(!t)return;try{await navigator.clipboard.writeText(t);toast('Copiado')}catch(e){toast('No se pudo copiar')}},
  shareClose:()=>$('#shr').classList.remove('on'),
  shareCopy:async()=>{try{await navigator.clipboard.writeText($('#shrTxt').value);toast('Texto copiado')}catch(e){$('#shrTxt').select();toast('Seleccioná y copiá el texto')}},
  shareNative:async()=>{try{await navigator.share({title:'Resultado IPSC',text:$('#shrTxt').value})}catch(e){if(e.name!=='AbortError')toast('No se pudo abrir compartir')}},
